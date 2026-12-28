@@ -1666,9 +1666,10 @@ body {
    26. SCOPE SELECTOR (store / database / tenant)
    ========================================================================== */
 
+/* Every picker is a label beside its control, so their middles line up: a scope that is text alone (the one store a host has) is lower than a select and stands in its middle. */
 .ms-scope-selector {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--ms-space-md);
     flex-wrap: wrap;
 }
@@ -1686,10 +1687,7 @@ body {
 }
 
 /*
-   The phone header: the labels are hidden by the rule in section 5, so the pickers are all one height
-   and there is no baseline left to align to.
-
-   The scope wraps, and its pickers have a floor. `.ms-header` itself does not wrap (section 5), which
+   The phone header: the labels are hidden by the rule in section 5. The scope wraps, and its pickers have a floor. `.ms-header` itself does not wrap (section 5), which
    is what keeps the chip and the gear out of a row of their own; but holding the *scope* to one row as
    well was measured and was wrong. On a store with more than one store and more than one database
    there are three pickers in here, and at 390 px they were squeezed to 44, 52 and 35 px - about ten,
@@ -1706,7 +1704,6 @@ body {
 @media (max-width: 900px) {
     .ms-scope-selector {
         gap: var(--ms-space-sm);
-        align-items: center;
         flex-wrap: wrap;
         min-width: 0;
     }
@@ -19975,4 +19972,23 @@ dialog.ms-reconnect-host::backdrop {
 /* The table scrolls sideways, so a cell has no reason to wrap: one that did, in a column out of view on a phone, made the rows visibly uneven. */
 .ms-streams-table .ms-table-cell {
     white-space: nowrap;
+}
+
+/* ----- A filter's note stands beside its label (D26) ----- */
+
+/* A filter is a column below 1200 px, where a note that is a child of its own takes a line under the box. In the label's line it is beside the words it explains at every width, and the
+   line is as high as a label alone, so the boxes of the filters with a note and without one stand level. */
+.ms-event-filter-label-line {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--ms-space-xs);
+    font-size: var(--ms-font-size-xs);
+}
+
+/* ----- The Documents page's heading keeps the page's gap (D26) ----- */
+
+/* A page's own gap spaces its header, which has no margin for that reason; here the header stands in the collection's block, which has no gap. */
+.ms-doc-collection > .ms-page-head {
+    margin-bottom: var(--ms-space-md);
 }

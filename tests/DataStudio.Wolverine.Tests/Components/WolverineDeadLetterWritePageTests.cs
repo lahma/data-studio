@@ -658,6 +658,22 @@ public class WolverineDeadLetterWritePageTests
         page.FindAll("[aria-label='Actions on the selected dead letters']").Should().BeEmpty("the selection was cleared");
     }
 
+    [Theory]
+    [InlineData("Replay", "Replay 1 selected dead letter?")]
+    [InlineData("Discard", "Discard 1 selected dead letter?")]
+    public async Task The_dialog_over_a_selection_of_one_asks_about_one_dead_letter(string action, string title)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.AddRange([FakeDeadLetters.Letter(messageType: "A"), FakeDeadLetters.Letter(messageType: "B")]);
+        IRenderedComponent<WolverineDeadLetters> page = OpenList(context);
+        await page.FindAll("tbody input[type=checkbox]")[0].ChangeAsync(true);
+
+        await page.FindAll("[aria-label='Actions on the selected dead letters'] button").Single(x => x.TextContent.StartsWith(action, StringComparison.Ordinal)).ClickAsync();
+
+        Dialog(page).QuerySelector("h3")!.TextContent.Should().Be(title);
+    }
+
     [Fact]
     public async Task Discarding_one_dead_letter_is_a_plain_danger_confirmation_with_no_phrase_to_type()
     {
@@ -757,7 +773,7 @@ public class WolverineDeadLetterWritePageTests
         await buttons[0].ClickAsync();
 
         IElement dialog = Dialog(page);
-        dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay 1 selected dead letters?");
+        dialog.QuerySelector("h3")!.TextContent.Should().Be("Replay 1 selected dead letter?");
         Text(dialog).Should().Contain("2 selected dead letters are archived and are left out");
         await dialog.QuerySelector(".ms-btn-primary")!.ClickAsync();
 

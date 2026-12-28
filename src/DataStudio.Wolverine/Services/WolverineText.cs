@@ -705,14 +705,14 @@ internal static class WolverineText
 
     /// <summary>The title of the dialog that replays the selected dead letters.</summary>
     /// <param name="count">How many are selected.</param>
-    public static string ReplaySelectedTitle(string count) => $"Replay {count} selected dead letters?";
+    public static string ReplaySelectedTitle(string count) => count == "1" ? "Replay 1 selected dead letter?" : $"Replay {count} selected dead letters?";
 
     /// <summary>The title of the dialog that discards one dead letter.</summary>
     public const string DiscardOneTitle = "Discard this dead letter?";
 
     /// <summary>The title of the dialog that discards the selected dead letters.</summary>
     /// <param name="count">How many are selected.</param>
-    public static string DiscardSelectedTitle(string count) => $"Discard {count} selected dead letters?";
+    public static string DiscardSelectedTitle(string count) => count == "1" ? "Discard 1 selected dead letter?" : $"Discard {count} selected dead letters?";
 
     /// <summary>What a replay is, in the words of the dialog that confirms it.</summary>
     public const string ReplayExplanation =

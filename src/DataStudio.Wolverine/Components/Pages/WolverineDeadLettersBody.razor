@@ -42,7 +42,10 @@
     {
         <form class="ms-event-filters" role="search" aria-label="@WolverineText.FiltersLabel" @onsubmit:preventDefault="true">
             <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wdl-type">@WolverineText.FilterMessageType</label>
+                <div class="ms-event-filter-label-line">
+                    <label class="ms-event-filter-label" for="ms-wdl-type">@WolverineText.FilterMessageType</label>
+                    <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterMessageType)">@WolverineText.FilterTypeHint</InfoHint>
+                </div>
                 <input id="ms-wdl-type" type="text" class="ms-input" list="ms-wdl-type-keys" value="@filter.MessageType" @onchange="e => Apply(f => f with { MessageType = Clean(e.Value) })" />
                 <datalist id="ms-wdl-type-keys">
                     @foreach (string key in KeysOf(WolverineGrouping.MessageType))
@@ -50,11 +53,13 @@
                         <option value="@key"></option>
                     }
                 </datalist>
-                <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterMessageType)">@WolverineText.FilterTypeHint</InfoHint>
             </div>
 
             <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wdl-exception">@WolverineText.FilterExceptionType</label>
+                <div class="ms-event-filter-label-line">
+                    <label class="ms-event-filter-label" for="ms-wdl-exception">@WolverineText.FilterExceptionType</label>
+                    <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterExceptionType)">@WolverineText.FilterTypeHint</InfoHint>
+                </div>
                 <input id="ms-wdl-exception" type="text" class="ms-input" list="ms-wdl-exception-keys" value="@filter.ExceptionType" @onchange="e => Apply(f => f with { ExceptionType = Clean(e.Value) })" />
                 <datalist id="ms-wdl-exception-keys">
                     @foreach (string key in KeysOf(WolverineGrouping.ExceptionType))
@@ -62,11 +67,13 @@
                         <option value="@key"></option>
                     }
                 </datalist>
-                <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterExceptionType)">@WolverineText.FilterTypeHint</InfoHint>
             </div>
 
             <div class="ms-event-filter">
-                <label class="ms-event-filter-label" for="ms-wdl-endpoint">@WolverineText.FilterEndpoint</label>
+                <div class="ms-event-filter-label-line">
+                    <label class="ms-event-filter-label" for="ms-wdl-endpoint">@WolverineText.FilterEndpoint</label>
+                    <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterEndpoint)">@WolverineText.FilterEndpointHint</InfoHint>
+                </div>
                 <input id="ms-wdl-endpoint" type="text" class="ms-input" list="ms-wdl-endpoint-keys" value="@filter.Endpoint" @onchange="e => Apply(f => f with { Endpoint = Clean(e.Value) })" />
                 <datalist id="ms-wdl-endpoint-keys">
                     @foreach (string key in KeysOf(WolverineGrouping.Endpoint))
@@ -74,7 +81,6 @@
                         <option value="@key"></option>
                     }
                 </datalist>
-                <InfoHint Label="@WolverineText.FilterHintLabel(WolverineText.FilterEndpoint)">@WolverineText.FilterEndpointHint</InfoHint>
             </div>
 
             <div class="ms-event-filter">

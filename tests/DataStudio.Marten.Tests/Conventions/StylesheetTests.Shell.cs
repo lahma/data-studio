@@ -132,6 +132,34 @@ public partial class StylesheetTests
             "the floor is what makes the wrap happen rather than the pickers collapsing to their arrows");
     }
 
+    /// <summary>A scope with one store shows it as text, which is lower than the select beside it: aligned by their bottoms, the text stood 7 px under everything else in the header (#346).</summary>
+    [Fact]
+    public void The_scope_pickers_line_up_by_their_middles_at_every_width()
+    {
+        Declaration(".ms-scope-selector", "align-items").Should().Be("center");
+        Declaration(".ms-scope-selector .ms-header-control", "align-items").Should().Be("center");
+        MediaBlock("max-width: 900px", ".ms-scope-selector").Should().NotContain("align-items", "the phone needs no alignment of its own");
+    }
+
+    /// <summary>A note in a filter's label line leaves the line as high as a label alone, so the boxes of the filters stand level (#347).</summary>
+    [Fact]
+    public void A_filters_label_line_is_one_row_of_the_labels_own_size()
+    {
+        Declaration(".ms-event-filter-label-line", "display").Should().Be("flex");
+        Declaration(".ms-event-filter-label-line", "align-items").Should().Be("center");
+        Declaration(".ms-event-filter-label-line", "font-size").Should().Be(
+            Declaration(".ms-event-filter-label", "font-size"),
+            "the note takes the height of one line of its own text (.ms-hint), so that text is the label's size");
+    }
+
+    /// <summary>The header has no margin because a page's gap spaces it, and the Documents page draws it in a block that has no gap (#343).</summary>
+    [Fact]
+    public void The_documents_pages_heading_keeps_the_gap_a_page_has()
+    {
+        Declaration(".ms-page-head", "margin-bottom").Should().Be("0");
+        Declaration(".ms-doc-collection > .ms-page-head", "margin-bottom").Should().Be(Declaration(".ms-page", "gap"));
+    }
+
     /// <summary>
     /// Section 5 hides every <c>.ms-header-control-label</c> below 900 px, which is right for the pickers
     /// still in the header row and wrong for the two inside the popover, where the label is the only

@@ -91,8 +91,8 @@ public class DocumentListPolishTests
         page.Find(".ms-search-strip").ClassList.Should().NotContain(
             "ms-verdict-red",
             "nothing was filtered, so there is no filter to call a full scan");
-        page.Find(".ms-verdict-badge").TextContent.Trim().Should().Be("no filter");
-        ChipTones.Of(page.Find(".ms-verdict-badge")).Should().Be("success", "a sort alone filters nothing, so the badge is not alarming");
+        page.Find(".ms-search-strip .ms-search-chip-empty").TextContent.Should().Be("no filter — the whole collection");
+        page.FindAll(".ms-search-strip .ms-verdict-badge").Should().BeEmpty("a verdict of no filter beside it would say it twice");
         page.FindAll(".ms-verdict-reason").Should().BeEmpty("the sort's reason belongs beside its column");
 
         IElement hint = page.Find(".ms-doc-sort-hint");
@@ -112,6 +112,26 @@ public class DocumentListPolishTests
 
         page.FindAll(".ms-doc-sort-hint").Should().ContainSingle();
         page.Find("th:has(.ms-doc-sort-hint) .ms-doc-sort").ClassList.Should().Contain("ms-doc-sort-on");
+    }
+
+    /// <summary>A term that did not parse is a chip of the strip too, so the badge that says so is drawn although nothing was filtered.</summary>
+    [Fact]
+    public void A_search_that_did_not_parse_keeps_its_badge()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Page = FakeDocuments.Page(rows: [], verdict: new SearchVerdict
+        {
+            Level = IndexVerdictLevel.Red,
+            FilterLevel = IndexVerdictLevel.Red,
+            Chips = [new SearchChip(SearchChipKind.Error, "The quote is never closed.", IndexVerdictLevel.Red, "The quote is never closed.", null)],
+            Errors = [new SearchGrammarError("The quote is never closed.", 8, 14)],
+        });
+
+        var page = Render(context, "customer");
+
+        page.Find(".ms-search-strip .ms-verdict-badge").TextContent.Trim().Should().Be("cannot parse");
+        page.FindAll(".ms-search-chip-empty").Should().BeEmpty();
     }
 
     /// <summary>A filter that reads every row still gets the banner: that is what the strip is for.</summary>

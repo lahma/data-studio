@@ -58,6 +58,27 @@ public class WolverineDeadLettersPageTests
     private static string[] Row(IRenderedComponent<WolverineDeadLetters> page, int index) =>
         [.. page.FindAll("table.ms-table tbody tr")[index].QuerySelectorAll("td").Select(static x => Text(x))];
 
+    [Theory]
+    [InlineData("ms-wdl-type", "About the Message type filter")]
+    [InlineData("ms-wdl-exception", "About the Exception type filter")]
+    [InlineData("ms-wdl-endpoint", "About the Endpoint filter")]
+    public void A_filters_note_stands_in_its_labels_line_and_never_under_the_box(string box, string note)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter());
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context);
+
+        IElement hint = page.Find($".ms-hint-button[aria-label='{note}']").Closest(".ms-hint")!;
+        IElement line = hint.ParentElement!;
+        line.ClassList.Should().Contain("ms-event-filter-label-line");
+        line.Children.Should().HaveCount(2);
+        line.Children[0].GetAttribute("for").Should().Be(box, "the note follows the label, and is not inside it");
+        line.NextElementSibling!.Id.Should().Be(box, "the box comes after the label's line");
+        line.ParentElement!.Children.Should().NotContain(static x => x.ClassList.Contains("ms-hint"), "a filter is a column below 1200 px, where a note of its own takes a line under the box");
+    }
+
     [Fact]
     public void The_table_lists_the_dead_letters_with_the_columns_the_packet_names_and_a_message_type_that_links_to_the_dead_letter()
     {

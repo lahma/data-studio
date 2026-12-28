@@ -22,6 +22,13 @@ policy that made it. Nothing a host writes changes, no public type or member mov
   store's own tables in the database browser, or of a schema script, was not in the log as 9203. They name the store and database that were found, as they are
   registered, and so does the question that the Fisher module's *Find by id* asks the store policy about each document's tenant. A capability that is off refuses
   before anything is looked up, and that entry still names no database.
+- **Fixed, Wolverine module, the Dead letter queue:** the dialog that replays or discards one selected dead letter asks about *1 selected dead letter*
+  ([#342](https://github.com/lahma/data-studio/issues/342)), and the notes of the Message type, Exception type and Endpoint filters stand beside their labels at every width. In a window
+  narrower than 1200 px they stood on a line of their own under the box ([#347](https://github.com/lahma/data-studio/issues/347)).
+- **Fixed, Marten and Fisher modules, the Documents page:** there is a gap between the heading and the search, and a page with no filter says so once
+  ([#343](https://github.com/lahma/data-studio/issues/343)).
+- **Fixed, the header in every module:** the name of a single store, which is text and not a picker, stands level with what is beside it
+  ([#346](https://github.com/lahma/data-studio/issues/346)).
 - **Changed, every package:** the repository is [github.com/lahma/data-studio](https://github.com/lahma/data-studio). The packages' project and repository addresses,
   the links in the READMEs and in the studio's rail, and a health finding's documentation link name it. The old addresses redirect.
 - **The log:** the new event 9239 has the exception where a part of a page names only its type, a Warning once per ten minutes for each action, source, database

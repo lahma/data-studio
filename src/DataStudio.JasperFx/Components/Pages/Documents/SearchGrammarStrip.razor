@@ -24,7 +24,11 @@
 
 <div class="ms-search-strip ms-verdict-@Level" role="status">
     <div class="ms-search-strip-row">
-        <span class="ms-chip ms-chip-flat ms-verdict-badge ms-verdict-badge-@Level ms-chip-@(IndexVerdictTone.Of(Level))" title="@VerdictTitle">@VerdictText</span>
+        @* With nothing filtered the chip after the terms says so: a verdict of "no filter" beside it would say it twice. A term that did not parse is a chip too. *@
+        @if (chips.Count > 0)
+        {
+            <span class="ms-chip ms-chip-flat ms-verdict-badge ms-verdict-badge-@Level ms-chip-@(IndexVerdictTone.Of(Level))" title="@VerdictTitle">@VerdictText</span>
+        }
 
         @* Keyed by position, never by the chip. SearchChip is a record, so two identical terms - `?q=foo
            foo`, `?q=is:deleted is:deleted`, or the `..` that parses into two of the same thing - are equal
@@ -43,7 +47,7 @@
 
         @if (chips.Count == 0)
         {
-            <span class="ms-search-chip ms-search-chip-empty">no filter — the whole collection</span>
+            <span class="ms-search-chip ms-search-chip-empty" title="Nothing is filtered: this is one page of the collection, in sort order.">no filter — the whole collection</span>
         }
     </div>
 
@@ -137,23 +141,6 @@
         }
     }
 
-    /// <summary>Whether anything was actually filtered, as opposed to a plain page of the collection.</summary>
-    private bool HasFilter
-    {
-        get
-        {
-            foreach (SearchChip chip in Verdict.Chips)
-            {
-                if (chip.Kind != SearchChipKind.Sort)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-    }
-
     /// <summary>
     /// The colour of the strip, and of the badge: <see cref="SearchVerdict.FilterLevel" /> rather than
     /// <see cref="SearchVerdict.Level" />, because the sort's verdict is drawn elsewhere and a strip that
@@ -163,23 +150,19 @@
 
     private string VerdictText => Verdict.HasErrors
         ? "cannot parse"
-        : !HasFilter
-            ? "no filter"
-            : Verdict.FilterLevel switch
-            {
-                IndexVerdictLevel.Green => "indexed",
-                IndexVerdictLevel.Amber => "partly indexed",
-                _ => "full scan"
-            };
-
-    private string VerdictTitle => !HasFilter
-        ? "Nothing is filtered: this is one page of the collection, in sort order."
         : Verdict.FilterLevel switch
         {
-            IndexVerdictLevel.Green => "An index can serve every term of this filter.",
-            IndexVerdictLevel.Amber => "An index names the column but may not be used for this filter.",
-            _ => "Nothing serves this filter: every row of the collection is read."
+            IndexVerdictLevel.Green => "indexed",
+            IndexVerdictLevel.Amber => "partly indexed",
+            _ => "full scan"
         };
+
+    private string VerdictTitle => Verdict.FilterLevel switch
+    {
+        IndexVerdictLevel.Green => "An index can serve every term of this filter.",
+        IndexVerdictLevel.Amber => "An index names the column but may not be used for this filter.",
+        _ => "Nothing serves this filter: every row of the collection is read."
+    };
 
     private async Task RunAnywayAsync() => await OnRunAnyway.InvokeAsync();
 }
