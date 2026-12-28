@@ -394,6 +394,9 @@ Tenant
 [FactsLabel]
 Facts of this dead letter
 
+[FailureGroupNotApplied]
+Not applied: this message store reports no failure groups, so the list holds the dead letters of every group.
+
 [FailureMissingTables]
 Wolverine's message tables are missing from this store.
 
