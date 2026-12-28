@@ -12,7 +12,8 @@ internal static partial class ProductNameScan
 {
     /// <summary>
     /// The 1.x names no sentence, title, credit, tile or heading says any more: the product is Data Studio, and a module is Marten, Postgres or Kafka.
-    /// Both spellings of each - the product's ("Marten Studio") and the type's (<c>MartenStudio</c>) - because a message that names a type is read too.
+    /// Every spelling of each - the product's ("Marten Studio"), the type's (<c>MartenStudio</c>), because a message that names a type is read too, and the
+    /// hyphenated one (<c>marten-studio</c>), which a download's file name or an address uses.
     /// A spelled name ("Marten Studio", "Postgres Studio") is prose and is a name whatever follows it, "Marten Studios" included; a
     /// joined one (<c>MartenStudio</c>) is a name when nothing that could continue an identifier follows it (<c>MartenDescriptor</c> and
     /// <c>KStudioValue</c> are the types' and members', which a Razor file's code names and a visitor never reads), and <c>KStudio</c> must begin a
@@ -35,9 +36,21 @@ internal static partial class ProductNameScan
         ("samples/DataStudio.Sample.Postgres.Data/RelationalDemoSchema.cs", "Marten Studio sample",
             "Persisted: the exact comment the first version of the demo put on the quartz schema, which a reused database may still carry and which "
             + "the demo matches so that it re-stamps its own schema instead of leaving it alone as a stranger's"),
+        ("samples/DataStudio.Sample.Postgres.Data/RelationalDemoSchema.cs", "marten-studio-sample:quartz", DemoMarker),
+        ("samples/DataStudio.Sample.Postgres.Data/RelationalDemoSchema.cs", "marten-studio-sample:legacy", DemoMarker),
+        ("samples/DataStudio.Sample.Postgres.Data/TenantDemo.cs", "postgres-studio-sample:tenant", DemoMarker),
+        ("samples/DataStudio.Sample.Marten/EphemeralPostgres.cs", "marten-studio", ReusedContainer),
+        ("samples/DataStudio.Sample.Postgres/EphemeralPostgres.cs", "marten-studio.sample", ReusedContainer),
+        ("samples/DataStudio.Sample.Postgres/EphemeralPostgres.cs", "postgres-studio", ReusedContainer),
+        ("samples/DataStudio.Sample.Postgres.Worker/EphemeralPostgres.cs", "marten-studio.sample", ReusedContainer),
+        ("samples/DataStudio.Sample.Postgres.Worker/EphemeralPostgres.cs", "postgres-studio-worker", ReusedContainer),
     ];
 
-    [GeneratedRegex(@"[Mm]arten Studio|Postgres Studio|(?:[Mm]artenStudio|PostgresStudio|\bKStudio)(?![A-Za-z0-9_])", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 5000)]
+    private const string DemoMarker = "Persisted: the comment that marks a schema or a database of a reused server as the demo's, without which the demo takes it for a stranger's";
+
+    private const string ReusedContainer = "Persisted: the label a developer's reused container is found by, so a new name would start another one beside it";
+
+    [GeneratedRegex(@"[Mm]arten Studio|Postgres Studio|(?:[Mm]arten|[Pp]ostgres)-[Ss]tudio|(?:[Mm]artenStudio|PostgresStudio|\bKStudio)(?![A-Za-z0-9_])", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 5000)]
     private static partial Regex NamesRegex();
 
     [GeneratedRegex(@"@\*.*?\*@|<!--.*?-->|/\*.*?\*/", RegexOptions.Singleline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 5000)]

@@ -382,7 +382,7 @@ public sealed class SampleDataSeeder : IInitialData
 
         session.CorrelationId = "sample-seed";
         session.CausationId = "SampleDataSeeder.SeedEventsAsync";
-        session.SetHeader("source", "marten-studio-sample");
+        session.SetHeader("source", "data-studio-sample");
 
         for (int i = 1; i <= OrderStreamCount; i++)
         {
@@ -453,7 +453,7 @@ public sealed class SampleDataSeeder : IInitialData
 
         session.CorrelationId = "sample-seed";
         session.CausationId = "SampleDataSeeder.SeedEventsAsync";
-        session.SetHeader("source", "marten-studio-sample");
+        session.SetHeader("source", "data-studio-sample");
 
         for (int i = 1; i <= TypedOrderStreamCount; i++)
         {

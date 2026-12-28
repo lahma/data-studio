@@ -211,11 +211,11 @@ internal abstract class UnhealthySwitch
         await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The application name the switch's sessions carry: <c>marten-studio-sample: pinned gap</c>.</summary>
+    /// <summary>The application name the switch's sessions carry: <c>data-studio-sample: pinned gap</c>.</summary>
     public string ApplicationName => ApplicationNamePrefix + Slug.Replace('-', ' ');
 
     /// <summary>What every switch's application name starts with.</summary>
-    public const string ApplicationNamePrefix = "marten-studio-sample: ";
+    public const string ApplicationNamePrefix = "data-studio-sample: ";
 
     /// <summary>
     /// Runs a clean-up on a bounded token of its own - it must run although the switch's own token has fired - and turns

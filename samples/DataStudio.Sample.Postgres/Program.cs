@@ -41,7 +41,7 @@ builder.Services
     {
         options.LoginPath = "/login";
         options.AccessDeniedPath = "/login";
-        options.Cookie.Name = "postgres-studio-sample";
+        options.Cookie.Name = "data-studio-sample-postgres";
     });
 
 builder.Services.AddSamplePolicies();

@@ -105,4 +105,21 @@ public class SavedQueryDrawerTests
         drawer.WaitForAssertion(() => context.JSInterop.Invocations["martenStudio.focus.first"].Should().ContainSingle()
             .Which.Arguments[0].Should().Be(".ms-query-save"));
     }
+
+    [Fact]
+    public async Task The_export_is_a_file_named_after_the_product()
+    {
+        using var context = new StudioComponentContext();
+        context.JSInterop.Setup<bool>("martenStudio.download.text", static _ => true).SetResult(true);
+        IRenderedComponent<SavedQueryDrawer> drawer = context.Render<SavedQueryDrawer>(parameters =>
+            parameters.Add(x => x.StoreKey, "default").Add(x => x.Mode, "sql"));
+
+        await drawer.InvokeAsync(() => drawer.Instance.BeginSaveAsync("select 1", null));
+        await drawer.InvokeAsync(() => drawer.Instance.SaveNameAsync("one"));
+        await drawer.FindAll("button").Single(static x => x.TextContent.Trim() == "Export").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        IReadOnlyList<object?> download = context.JSInterop.Invocations["martenStudio.download.text"].Should().ContainSingle().Which.Arguments;
+        download[0].Should().Be("data-studio-queries.json");
+        download[2].As<string>().Should().Contain("select 1");
+    }
 }

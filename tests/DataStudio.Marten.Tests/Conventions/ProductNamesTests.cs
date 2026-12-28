@@ -5,7 +5,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
 /// The mirror of <c>PostgresWordsTests</c> for the product's name (v2 step 6): no sentence, title, credit, tile or heading says "Marten Studio",
-/// "Postgres Studio" or "KStudio". The product is Data Studio, and a module is Marten, Postgres or Kafka. Held over every module's words (the Kafka
+/// "Postgres Studio" or "KStudio", or its hyphenated form. The product is Data Studio, and a module is Marten, Postgres or Kafka. Held over every module's words (the Kafka
 /// module's in its own suite) and over every string literal and every Razor text in <c>src/</c>.
 /// </summary>
 public class ProductNamesTests
@@ -131,6 +131,8 @@ public class ProductNamesTests
     [InlineData("string s = \"Marten \" + \"Studio says\";", "Marten Studio")]
     [InlineData("string s = \"Postgres\" +\n    $\" Studio {x}\" + \"!\";", "Postgres Studio")]
     [InlineData("string s = \"a K\" + @\"Studio\";", "KStudio")]
+    [InlineData("string s = \"marten-studio-queries.json\";", "marten-studio")]
+    [InlineData("string s = $\"{x}/postgres-studio.sql\";", "postgres-studio")]
     public void The_scan_finds_a_name_in_a_literal(string source, string name)
     {
         string text = string.Join('\n', ProductNameScan.TextOf("f.cs", source));

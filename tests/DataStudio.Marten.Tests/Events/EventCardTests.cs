@@ -346,10 +346,10 @@ public class EventCardTests
                 c => c.Metadata,
                 Meta(
                     ("causation_id", "SampleDataSeeder.SeedEventsAsync"),
-                    ("headers", """{"source": "marten-studio-sample"}"""))));
+                    ("headers", """{"source": "data-studio-sample"}"""))));
 
         card.TextOfAll(".ms-event-meta-chip .ms-event-meta-value").Should()
-            .Equal("SampleDataSeeder.SeedEventsAsync", """{"source": "marten-studio-sample"}""");
+            .Equal("SampleDataSeeder.SeedEventsAsync", """{"source": "data-studio-sample"}""");
     }
 
     // ------------------------------------------------------------------------------------------------

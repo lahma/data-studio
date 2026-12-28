@@ -65,7 +65,7 @@ builder.Services
     {
         options.LoginPath = "/login";
         options.AccessDeniedPath = "/login";
-        options.Cookie.Name = "marten-studio-sample";
+        options.Cookie.Name = "data-studio-sample-marten";
     });
 
 builder.Services.AddAuthorization(SamplePolicies.Configure);

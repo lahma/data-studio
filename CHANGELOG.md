@@ -29,6 +29,8 @@ policy that made it. Nothing a host writes changes, no public type or member mov
   ([#343](https://github.com/lahma/data-studio/issues/343)).
 - **Fixed, the header in every module:** the name of a single store, which is text and not a picker, stands level with what is beside it
   ([#346](https://github.com/lahma/data-studio/issues/346)).
+- **Changed, every database and store module, the SQL console:** an export of saved queries is named `data-studio-queries.json`. It was `marten-studio-queries.json`, also
+  in an application without Marten. The import reads the text and not the name, so an earlier export can still be imported.
 - **Changed, every package:** the repository is [github.com/lahma/data-studio](https://github.com/lahma/data-studio). The packages' project and repository addresses,
   the links in the READMEs and in the studio's rail, and a health finding's documentation link name it. The old addresses redirect.
 - **The log:** the new event 9239 has the exception where a part of a page names only its type, a Warning once per ten minutes for each action, source, database
