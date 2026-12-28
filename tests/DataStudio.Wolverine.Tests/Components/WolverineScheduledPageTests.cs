@@ -2,7 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Services.Settings;
+using DataStudio.Services;
 using DataStudio.Wolverine.Components.Pages;
 using DataStudio.Wolverine.Tests.Support;
 
