@@ -136,9 +136,14 @@ public partial class StylesheetTests
     [Fact]
     public void The_scope_pickers_line_up_by_their_middles_at_every_width()
     {
-        Declaration(".ms-scope-selector", "align-items").Should().Be("center");
-        Declaration(".ms-scope-selector .ms-header-control", "align-items").Should().Be("center");
-        MediaBlock("max-width: 900px", ".ms-scope-selector").Should().NotContain("align-items", "the phone needs no alignment of its own");
+        foreach (string selector in new[] { ".ms-scope-selector", ".ms-scope-selector .ms-header-control" })
+        {
+            // The base rule, then the phone's.
+            List<string> rules = Matches(selector);
+
+            rules[0].Should().Contain("align-items: center;", selector);
+            string.Concat(rules.Skip(1)).Should().NotContain("align-items", selector + " needs no alignment of its own on a phone");
+        }
     }
 
     /// <summary>A note in a filter's label line leaves the line as high as a label alone, so the boxes of the filters stand level (#347).</summary>
