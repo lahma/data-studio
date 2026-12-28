@@ -81,6 +81,9 @@ internal sealed record WolverineDeadLetterFilter
 
     private const string TimeFormat = "yyyy-MM-dd'T'HH:mm'Z'";
 
+    /// <summary>A time that is not a whole minute: its seconds, and its fraction with trailing zeros (and, with none, the point) left out.</summary>
+    private const string ExactTimeFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'";
+
     private static readonly string[] TimeFormats = [TimeFormat, "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "yyyy-MM-dd'T'HH:mmK"];
 
     /// <summary>Message type, compared as Wolverine compares it (exactly).</summary>
@@ -185,9 +188,13 @@ internal sealed record WolverineDeadLetterFilter
         _ => this,
     }) with { Grouping = WolverineGrouping.None, Page = 1 };
 
-    /// <summary>A time as the address writes it: UTC with a <c>Z</c> suffix, to the minute, so that a link means the same instant in every zone. The page's boxes are in the circuit's zone and convert at the edge.</summary>
+    /// <summary>
+    /// A time as the address writes it: UTC with a <c>Z</c> suffix, so that a link means the same instant in every zone. A whole minute, which is what the page's boxes give, is written to the minute, and any other time with its seconds and
+    /// fraction, so that it reads back as the same instant (#320). The boxes are in the circuit's zone and convert at the edge.
+    /// </summary>
     /// <param name="time">The time, or <see langword="null" />.</param>
-    public static string? FormatTime(DateTimeOffset? time) => time?.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture);
+    public static string? FormatTime(DateTimeOffset? time) =>
+        time?.UtcDateTime is { } utc ? utc.ToString(utc.Ticks % TimeSpan.TicksPerMinute == 0 ? TimeFormat : ExactTimeFormat, CultureInfo.InvariantCulture) : null;
 
     /// <summary>A link to one dead letter of this view, which the link back to the queue reproduces.</summary>
     /// <param name="store">The store's address.</param>
@@ -218,11 +225,15 @@ internal sealed record WolverineDeadLetterFilter
         yield return (PageParameter, Page > 1 ? Page.ToString(CultureInfo.InvariantCulture) : null);
     }
 
+    /// <summary>Whether the address keeps a filter's text as it is: 1 to <see cref="MaxTextLength" /> characters with no white space at either end. Reading trims a value first and drops what is still not kept.</summary>
+    /// <param name="value">The text.</param>
+    internal static bool Keeps(string value) => value.Length is > 0 and <= MaxTextLength && value.Trim().Length == value.Length;
+
     private static string? Text(string uri, string name)
     {
         string? value = WolverineAddress.Get(uri, name)?.Trim();
 
-        return string.IsNullOrEmpty(value) || value.Length > MaxTextLength ? null : value;
+        return value is not null && Keeps(value) ? value : null;
     }
 
     /// <summary>A time as the address writes it, read back as UTC (a value with no suffix is taken as UTC too); anything else is none.</summary>

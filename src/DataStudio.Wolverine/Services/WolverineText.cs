@@ -45,6 +45,14 @@ internal static class WolverineText
     /// <summary>The validation failure of a <c>WolverineModuleOptions.QueryTimeout</c> out of its bounds.</summary>
     public const string QueryTimeoutOutOfBounds = "WolverineModuleOptions.QueryTimeout must be between one second and ten minutes";
 
+    /// <summary>Why a <c>WolverineDeadLetterLink</c> refuses a filter's text: the page would drop or trim it, and the link would not show what it names. The value is never repeated.</summary>
+    /// <param name="property">The property that was given the value.</param>
+    public static string LinkTextRefused(string property) =>
+        $"WolverineDeadLetterLink.{property} must be null or text of 1 to {WolverineDeadLetterFilter.MaxTextLength} characters with no white space at its start or end: the Dead letter queue drops or trims anything else in its address.";
+
+    /// <summary>Why a <c>WolverineDeadLetterLink</c> whose failure time range is reversed gives no path.</summary>
+    public const string LinkRangeReversed = "WolverineDeadLetterLink.From is later than WolverineDeadLetterLink.To, so the link could only open an empty list.";
+
     /// <summary>The master switch's option, as a host writes it: named by the chip while the switch is on.</summary>
     public const string ReadOnlyOption = "WolverineModuleOptions.ReadOnly";
 
@@ -274,6 +282,9 @@ internal static class WolverineText
 
     /// <summary>The empty state's sentence when none is.</summary>
     public const string NoDeadLettersInStore = "This message store has no dead letters.";
+
+    /// <summary>The line beside a failure group's chip when the store reports no failure groups, so the address's group filtered nothing (#320).</summary>
+    public const string FailureGroupNotApplied = "Not applied: this message store reports no failure groups, so the list holds the dead letters of every group.";
 
     /// <summary>What the page says when the read of the dead letters failed, in place of its table.</summary>
     public const string DeadLettersReadFailed = "Could not read the dead letters of this store.";

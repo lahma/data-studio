@@ -102,6 +102,10 @@
                 <div class="ms-event-filter">
                     <span class="ms-event-filter-label">@WolverineText.FilterFailureGroup</span>
                     <span><span class="ms-chip" title="@failureGroup">@failureGroup</span> <a href="@Href(filter with { FailureGroup = null, Page = 1 })">@WolverineText.RemoveFilter</a></span>
+                    @if (FailureGroupNotApplied)
+                    {
+                        <LineDisclosure Kind="@LineDisclosure.Notice" Text="@WolverineText.FailureGroupNotApplied" Class="ms-wdl-unapplied" />
+                    }
                 </div>
             }
 
@@ -213,7 +217,7 @@
             {
                 <div class="ms-empty" role="status" data-ms-main>
                     <p class="ms-empty-title">@WolverineText.NoDeadLettersMatch</p>
-                    <p class="ms-empty-description">@(filter.HasFilters ? WolverineText.NoDeadLettersMatchFilter : WolverineText.NoDeadLettersInStore)</p>
+                    <p class="ms-empty-description">@NoneFound</p>
                 </div>
             }
             else
@@ -262,7 +266,7 @@
         {
             <div class="ms-empty" role="status" data-ms-main>
                 <p class="ms-empty-title">@WolverineText.NoDeadLettersMatch</p>
-                <p class="ms-empty-description">@(filter.HasFilters ? WolverineText.NoDeadLettersMatchFilter : WolverineText.NoDeadLettersInStore)</p>
+                <p class="ms-empty-description">@NoneFound</p>
                 @* A typed name or part of an address that is not a key, but is the end of several: the keys it may have meant, each a link to the view with that key (an exact filter, so a link never leads to this again). *@
                 @foreach (Suggestion suggestion in suggestions)
                 {
@@ -427,6 +431,9 @@
 
     private const string BoxFormat = "yyyy-MM-dd'T'HH:mm";
 
+    /// <summary>The box of a time that is not a whole minute shows its seconds too, so that the instant the filter cuts at is on the page (#320). The filter keeps the exact instant: a box nobody touches writes nothing.</summary>
+    private const string BoxSecondsFormat = "yyyy-MM-dd'T'HH:mm:ss";
+
     /// <summary>The boxes read and write the circuit's zone (the one the page's times are shown in), and the address stays UTC with a <c>Z</c>, so that a link means the same instant in every zone.</summary>
     private string ZoneName => Preferences.SelectedTimeZoneName;
 
@@ -450,7 +457,7 @@
     private string ToText => BoxText(filter.To);
 
     private string BoxText(DateTimeOffset? instant) =>
-        instant is { } value ? TimeZoneInfo.ConvertTime(value, Zone).ToString(BoxFormat, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+        instant is { } value ? TimeZoneInfo.ConvertTime(value, Zone).ToString(value.UtcTicks % TimeSpan.TicksPerMinute == 0 ? BoxFormat : BoxSecondsFormat, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
 
     private Task SetFrom(string? text) => Apply(f => f with { From = ParseBox(text) });
 
@@ -459,7 +466,7 @@
     /// <summary>A time the visitor typed in the circuit's zone, as the instant it names; one the zone skips (its clocks jump over it) is read an hour later, and anything unreadable is none.</summary>
     private DateTimeOffset? ParseBox(string? text)
     {
-        if (!DateTime.TryParseExact(text, [BoxFormat, "yyyy-MM-dd'T'HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime local))
+        if (!DateTime.TryParseExact(text, [BoxFormat, BoxSecondsFormat], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime local))
         {
             return null;
         }
@@ -642,6 +649,12 @@
     };
 
     private string ClearHref => new WolverineDeadLetterFilter().Href(WolverineAddress.DeadLettersRoute, State.ActiveStore?.Store, State.Tenant);
+
+    /// <summary>Whether the address names a failure group that the read on the page left out, because its store reports none. It takes the read's own features: before a read has answered, and after one that failed, nothing is said.</summary>
+    private bool FailureGroupNotApplied => filter.FailureGroup is not null && (queue?.Features ?? groups?.Features) is { FailureGroups: false };
+
+    /// <summary>The empty state's sentence, judged by what the read filtered by: a failure group that was not applied filtered nothing, so it never says that the group has no dead letter.</summary>
+    private string NoneFound => (FailureGroupNotApplied ? filter with { FailureGroup = null } : filter).HasFilters ? WolverineText.NoDeadLettersMatchFilter : WolverineText.NoDeadLettersInStore;
 
     private RenderFragment RefreshAction =>
         @<button type="button" class="ms-btn ms-btn-sm" disabled="@loading" @onclick="RefreshAsync">@WolverineText.Refresh</button>;

@@ -426,6 +426,25 @@ The pages are `MessageStores`, `DeadLetters`, `StuckMessages`, `ScheduledMessage
 like: `GetStudioPath(store, tenantId)`, where the store is its address as Wolverine writes it. Without them the page picks the store itself. Take the path from here rather than writing it out: the studio's routes and query parameters are its own
 and may change between releases, and an address the studio has no page for is still answered with status 200. A link opens the page for whoever follows it, under that visitor's own policies.
 
+`WolverineDeadLetterLink` is the Dead letter queue filtered, for a link beside a count of your own:
+
+```csharp
+WolverineDeadLetterLink link = new()
+{
+    FailureGroup = group.Key,                        // as IDeadLetters reports it
+    MessageType = typeof(PlaceOrder).ToMessageTypeName(), // Wolverine's name for it (Wolverine.Util), compared exactly
+};
+
+string deadLetters = $"{studioOptions.Path}/{link.GetStudioPath(store, tenantId)}";
+```
+
+Use the message type's full name as Wolverine stored it: a name that finds nothing and is the ending of one longer name opens that one.
+
+`From` and `To` bound the failure time, both bounds included. A property left unset filters nothing. A failure group or message type that is empty, blank, longer than 512 characters or starts or ends with white space is refused with an
+`ArgumentException` where you set it, because the page would not keep it, and `GetStudioPath` throws an `InvalidOperationException` when `From` is later than `To`.
+
+Only a store that reports failure groups selects by one, and on any other the page says that the group was not applied.
+
 ## Addresses carry secrets
 
 Wolverine's HTTP transport uses an endpoint's outbound URL as its address, and an address may carry a user and password, a token in its query, or a

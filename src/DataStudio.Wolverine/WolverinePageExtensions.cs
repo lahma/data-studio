@@ -8,6 +8,7 @@ public static class WolverinePageExtensions
     /// <summary>
     /// The path of a page, relative to where the host mapped the studio (<see cref="DataStudioOptions.Path" />) and with no leading slash, so <c>$"{studioOptions.Path}/{WolverinePage.DeadLetters.GetStudioPath()}"</c> opens it. Take it from
     /// here rather than writing it out: the studio's routes and query parameters are its own and may change between releases. A link opens the page for whoever follows it, under that visitor's own policies.
+    /// For the Dead letter queue with filters set, use <see cref="WolverineDeadLetterLink" />.
     /// </summary>
     /// <param name="page">The page.</param>
     /// <param name="store">The message store's address, as Wolverine writes it (<see cref="WolverineStoreResource.Store" />), or <see langword="null" /> for the store the page picks by itself.</param>

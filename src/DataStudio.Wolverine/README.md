@@ -27,7 +27,7 @@ The shell's `AuthorizationPolicy` decides who gets in, and a mapping that says n
   `IWolverineAuditSink` (called once per replay, discard and opening of a dead letter, with who, what and the outcome, so your own audit store receives it), an `IWolverineReplayGate` (asked, per
   message type and endpoint, before a replay runs, and able to refuse it with a reason or to ask for a confirmation), an `IWolverineReplayConfirmation` (says what the visitor must read and confirm first) and an
   `IWolverineWriteHook` (runs around the statement, so that your audit record can commit with it).
-- `WolverinePage.DeadLetters.GetStudioPath()` gives the path of a page below the studio's, for a link in your own menu.
+- `WolverinePage.DeadLetters.GetStudioPath()` gives the path of a page below the studio's, for a link in your own menu, and `WolverineDeadLetterLink` that of the Dead letter queue filtered, such as to one failure group.
 - Every mutating capability (`ReplayDeadLetters`, `DiscardDeadLetters`) is off by default and asked of your policies; see the documentation
   for authorization and limits: [docs/wolverine.md](https://github.com/lahma/data-studio/blob/main/docs/wolverine.md).
 

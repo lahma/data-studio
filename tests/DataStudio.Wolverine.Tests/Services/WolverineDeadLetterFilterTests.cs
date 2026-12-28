@@ -69,7 +69,7 @@ public class WolverineDeadLetterFilterTests
     }
 
     [Fact]
-    public void A_time_is_utc_to_the_minute_and_a_detail_link_names_the_id_and_keeps_the_view()
+    public void A_time_is_utc_and_a_detail_link_names_the_id_and_keeps_the_view()
     {
         WolverineDeadLetterFilter.ParseTime("2026-12-01T08:30").Should().Be(new DateTimeOffset(2026, 12, 1, 8, 30, 0, TimeSpan.Zero));
         WolverineDeadLetterFilter.ParseTime("2026-12-01T08:30:15Z").Should().Be(new DateTimeOffset(2026, 12, 1, 8, 30, 15, TimeSpan.Zero));

@@ -535,6 +535,9 @@ latched senders
 [LessThanAMinute]
 less than a minute
 
+[LinkRangeReversed]
+WolverineDeadLetterLink.From is later than WolverineDeadLetterLink.To, so the link could only open an empty list.
+
 [ListenerAccepting]
 accepting
 
@@ -1125,6 +1128,9 @@ in <duration>
 
 [JsonPosition("<line>", "<position>")]
 LineNumber: <line> | BytePositionInLine: <position>
+
+[LinkTextRefused("<property>")]
+WolverineDeadLetterLink.<property> must be null or text of 1 to 512 characters with no white space at its start or end: the Dead letter queue drops or trims anything else in its address.
 
 [ListenerLastActivity("<ago>")]
 Its queue last moved <ago>

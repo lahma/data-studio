@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Services.Settings;
 using DataStudio.Wolverine.Components.Pages;
 using DataStudio.Wolverine.Tests.Support;
 
@@ -69,6 +70,23 @@ public class WolverineScheduledPageTests
         page.FindAll(".ms-chip-warning").Should().ContainSingle().Which.TextContent.Should().Be("past due");
         page.FindAll("[class*='stripe']").Should().BeEmpty("a state chip, not a stripe");
         Text(page.Find(".ms-fact-line")).Should().Contain("2 scheduled messages");
+    }
+
+    [Theory]
+    [InlineData("2026-12-19T08:05Z", "2026-12-19T10:05")]
+    [InlineData("2026-12-19T08:05:45Z", "2026-12-19T10:05:45")]
+    [InlineData("2026-12-19T08:05:00.5Z", "2026-12-19T10:05:00")]
+    public void A_time_box_shows_the_seconds_of_a_time_that_is_not_a_whole_minute_and_the_query_keeps_the_exact_instant(string written, string box)
+    {
+        (WolverineShellContext context, FakeScheduledMessages items) = Rig();
+        using WolverineShellContext owner = context;
+        context.Services.GetRequiredService<StudioPreferences>().SelectedTimeZoneId = "Europe/Helsinki";
+        items.Items.Add(FakeScheduledMessages.Message("Orders.Remind", Now.AddMinutes(5)));
+
+        IRenderedComponent<WolverineScheduled> page = Open(context, "?from=" + Uri.EscapeDataString(written));
+
+        page.Find("#ms-wsm-from").GetAttribute("value").Should().Be(box);
+        items.Queries[0].ExecutionTimeFrom.Should().Be(DateTimeOffset.Parse(written, System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [Fact]

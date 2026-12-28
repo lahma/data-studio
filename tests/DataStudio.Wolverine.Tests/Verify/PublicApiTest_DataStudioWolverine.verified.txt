@@ -59,6 +59,15 @@ namespace DataStudio.Wolverine
         public static DataStudio.Wolverine.WolverineCapabilities All() { }
         public static DataStudio.Wolverine.WolverineCapabilities None() { }
     }
+    public sealed record WolverineDeadLetterLink : System.IEquatable<DataStudio.Wolverine.WolverineDeadLetterLink>
+    {
+        public WolverineDeadLetterLink() { }
+        public string? FailureGroup { get; init; }
+        public System.DateTimeOffset? From { get; init; }
+        public string? MessageType { get; init; }
+        public System.DateTimeOffset? To { get; init; }
+        public string GetStudioPath(string? store = null, string? tenantId = null) { }
+    }
     public sealed class WolverineModuleOptions
     {
         public WolverineModuleOptions() { }

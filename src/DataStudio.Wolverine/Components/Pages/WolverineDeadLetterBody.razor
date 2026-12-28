@@ -331,7 +331,7 @@
     private string? HeaderId => deadLetter is { } letter ? letter.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture) : null;
 
     /// <summary>The list filtered to this dead letter's message type, when the list's message-type filter can say it (it compares exactly, and takes a value of at most <see cref="WolverineDeadLetterFilter.MaxTextLength" />); otherwise none.</summary>
-    private string? TypeHref => deadLetter is { } letter && letter.MessageType.Trim() == letter.MessageType && letter.MessageType.Length <= WolverineDeadLetterFilter.MaxTextLength
+    private string? TypeHref => deadLetter is { } letter && WolverineDeadLetterFilter.Keeps(letter.MessageType)
         ? new WolverineDeadLetterFilter { MessageType = letter.MessageType }.Href(WolverineAddress.DeadLettersRoute, State.ActiveStore?.Store, State.Tenant)
         : null;
 

@@ -1,8 +1,12 @@
 # 3.4.1
 
 3.4.1 is a patch release: what your application's code throws no longer reaches the Activity page or a part of a page in its own words, and a refusal names the
-policy that made it. Nothing a host writes changes, no public type or member moves, and the sixteen packages are at 3.4.1.
+policy that made it. Nothing a host writes changes, no public type or member is removed, and the sixteen packages are at 3.4.1.
 
+- **New, Wolverine module, a link to a filtered Dead letter queue:** `WolverineDeadLetterLink` gives your own dashboard or alert the path of the Dead letter queue with a
+  failure group, a message type and a range of failure times set ([#320](https://github.com/lahma/data-studio/issues/320), [docs/wolverine.md](docs/wolverine.md)). It refuses a text that the page
+  would drop from its address.
+  - **Public API:** `WolverineDeadLetterLink`.
 - **Changed, every database and store module, a failure in a part of a page:** 3.4.0 made a page name the type of an exception it did not expect, and no longer
   its words, which can hold a connection string or a password. A list, a tab, a preview or a card that failed on its own still showed them, and names the
   type or the database's code now. What Postgres or its driver says of a statement or a read of the visitor's is shown where it was. So are JSON that does not
@@ -22,6 +26,9 @@ policy that made it. Nothing a host writes changes, no public type or member mov
   store's own tables in the database browser, or of a schema script, was not in the log as 9203. They name the store and database that were found, as they are
   registered, and so does the question that the Fisher module's *Find by id* asks the store policy about each document's tenant. A capability that is off refuses
   before anything is looked up, and that entry still names no database.
+- **Changed, Wolverine module, Dead letter queue and Scheduled messages:** the address keeps a time that is not a whole minute as it was given, and the box shows its
+  seconds. The page cut it to the minute when it wrote the address again, which changed the range. On a message store that reports no failure groups, a page opened
+  for one failure group says that the group was not applied, and no longer lists the dead letters of every group without a word.
 - **Fixed, Wolverine module, the Dead letter queue:** the dialog that replays or discards one selected dead letter asks about *1 selected dead letter*
   ([#342](https://github.com/lahma/data-studio/issues/342)), and the notes of the Message type, Exception type and Endpoint filters stand beside their labels at every width. In a window
   narrower than 1200 px they stood on a line of their own under the box ([#347](https://github.com/lahma/data-studio/issues/347)).

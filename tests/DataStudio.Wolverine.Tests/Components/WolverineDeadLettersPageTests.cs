@@ -462,6 +462,125 @@ public class WolverineDeadLettersPageTests
     }
 
     [Fact]
+    public void A_hosts_link_asks_the_store_for_exactly_its_failure_group_message_type_and_time_range()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        WolverineDeadLetterLink link = new()
+        {
+            FailureGroup = "System.InvalidOperationException#1",
+            MessageType = "Orders.PlaceOrder",
+            From = Noon.AddSeconds(15),
+            To = Noon.AddMinutes(5).AddSeconds(45.5),
+        };
+        // Failed at the upper bound itself: an address that kept only the minute would leave it out.
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.PlaceOrder", failedAt: link.To));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, link.GetStudioPath(Main)["wolverine/dead-letters".Length..]);
+
+        page.FindAll("table.ms-table tbody tr").Should().ContainSingle();
+        DeadLetterEnvelopeQuery query = letters.Queries[0];
+        query.FailureGroup.Should().Be(link.FailureGroup);
+        query.MessageType.Should().Be(link.MessageType);
+        query.Range.From.Should().Be(link.From);
+        query.Range.To.Should().Be(link.To);
+        query.RangeOn.Should().Be(DeadLetterTimeField.FailedAt);
+        query.ExceptionType.Should().BeNull();
+        query.ReceivedAt.Should().BeNull();
+        query.ExceptionMessage.Should().BeNull();
+        query.Replayable.Should().BeNull();
+        query.Archived.Should().BeNull();
+    }
+
+    private const string NotApplied = "Not applied: this message store reports no failure groups, so the list holds the dead letters of every group.";
+
+    private const DeadLetterCapabilities NoFailureGroups = DeadLetterCapabilities.All & ~DeadLetterCapabilities.FailureGroups;
+
+    [Theory]
+    [InlineData("?failure=Nope%231")]
+    [InlineData("?failure=Nope%231&group=type")]
+    public void A_store_that_reports_no_failure_groups_says_beside_the_groups_chip_that_it_was_not_applied(string query)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Capabilities = NoFailureGroups;
+        letters.Items.Add(FakeDeadLetters.Letter(messageType: "Orders.PlaceOrder"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, query);
+
+        IElement notice = page.Find(".ms-wdl-unapplied");
+        Text(notice).Should().Be(NotApplied);
+        notice.Closest(".ms-hint, details, .ms-filter-fold").Should().BeNull("it changes how to read the list, so it is never inside a note or a fold");
+        notice.ParentElement!.QuerySelector(".ms-chip")!.TextContent.Should().Be("Nope#1");
+        notice.ParentElement!.QuerySelector("a")!.GetAttribute("href").Should().NotContain("failure=Nope");
+        page.FindAll("table.ms-table tbody tr").Should().ContainSingle("the list holds every group's dead letters");
+        letters.Queries.Select(static x => x.FailureGroup).Should().OnlyContain(static x => x == null);
+        letters.Summaries.Select(static x => x.Query.FailureGroup).Should().OnlyContain(static x => x == null);
+    }
+
+    [Fact]
+    public void A_store_that_reports_failure_groups_applies_the_group_and_says_nothing()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Items.Add(FakeDeadLetters.Letter());
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?failure=" + Uri.EscapeDataString("System.InvalidOperationException#1"));
+
+        page.Find(".ms-chip[title]").TextContent.Should().Be("System.InvalidOperationException#1");
+        page.FindAll(".ms-wdl-unapplied").Should().BeEmpty();
+        letters.Queries[0].FailureGroup.Should().Be("System.InvalidOperationException#1");
+    }
+
+    [Theory]
+    [InlineData("?failure=Nope%231", "This message store has no dead letters.")]
+    [InlineData("?failure=Nope%231&group=type", "This message store has no dead letters.")]
+    [InlineData("?failure=Nope%231&type=Nope", "No dead letter matches these filters.")]
+    public void An_empty_list_never_says_that_a_group_that_was_not_applied_has_no_dead_letters(string query, string sentence)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Capabilities = NoFailureGroups;
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, query);
+
+        Text(page.Find("[data-ms-main] .ms-empty-description")).Should().Be(sentence);
+        Text(page.Find(".ms-wdl-unapplied")).Should().Be(NotApplied);
+    }
+
+    [Fact]
+    public void Nothing_says_that_a_group_was_not_applied_after_a_read_that_failed()
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        letters.Capabilities = NoFailureGroups;
+        letters.Before = () => Task.FromException(new FakeDbException("42P01"));
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?failure=g", keys: false);
+
+        page.FindAll(".ms-chip[title='g']").Should().ContainSingle();
+        page.FindAll(".ms-wdl-unapplied").Should().BeEmpty("no read has said what the store reports");
+    }
+
+    [Theory]
+    [InlineData("2026-12-01T08:05Z", "2026-12-01T10:05")]
+    [InlineData("2026-12-01T08:05:45Z", "2026-12-01T10:05:45")]
+    [InlineData("2026-12-01T08:05:00.5Z", "2026-12-01T10:05:00")]
+    public void A_time_box_shows_the_seconds_of_a_time_that_is_not_a_whole_minute_and_the_query_keeps_the_exact_instant(string written, string box)
+    {
+        (WolverineShellContext context, FakeDeadLetters letters) = Rig();
+        using WolverineShellContext owner = context;
+        context.Services.GetRequiredService<StudioPreferences>().SelectedTimeZoneId = "Europe/Helsinki";
+        letters.Items.Add(FakeDeadLetters.Letter(failedAt: Noon));
+        DateTimeOffset instant = DateTimeOffset.Parse(written, System.Globalization.CultureInfo.InvariantCulture);
+
+        IRenderedComponent<WolverineDeadLetters> page = Open(context, "?from=" + Uri.EscapeDataString(written));
+
+        page.Find("#ms-wdl-from").GetAttribute("value").Should().Be(box);
+        letters.Queries[0].Range.From.Should().Be(instant);
+    }
+
+    [Fact]
     public void A_failed_read_is_one_main_with_the_failure_and_the_filters_stay()
     {
         (WolverineShellContext context, FakeDeadLetters letters) = Rig();

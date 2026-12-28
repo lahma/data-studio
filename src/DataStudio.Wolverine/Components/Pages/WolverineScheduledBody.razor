@@ -240,6 +240,9 @@
     private const string DateTimeLocal = "datetime-local";
     private const string BoxFormat = "yyyy-MM-dd'T'HH:mm";
 
+    /// <summary>The box of a time that is not a whole minute shows its seconds too, so that the instant the filter cuts at is on the page (#320). The filter keeps the exact instant: a box nobody touches writes nothing.</summary>
+    private const string BoxSecondsFormat = "yyyy-MM-dd'T'HH:mm:ss";
+
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim gate = new(1, 1);
 
@@ -283,7 +286,7 @@
     private string ToText => BoxText(filter.To);
 
     private string BoxText(DateTimeOffset? instant) =>
-        instant is { } value ? TimeZoneInfo.ConvertTime(value, Zone).ToString(BoxFormat, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+        instant is { } value ? TimeZoneInfo.ConvertTime(value, Zone).ToString(value.UtcTicks % TimeSpan.TicksPerMinute == 0 ? BoxFormat : BoxSecondsFormat, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
 
     private Task SetFrom(string? text) => Apply(f => f with { From = ParseBox(text) });
 
@@ -292,7 +295,7 @@
     /// <summary>A time the visitor typed in the circuit's zone, as the instant it names; one the zone skips (its clocks jump over it) is read an hour later, and anything unreadable is none.</summary>
     private DateTimeOffset? ParseBox(string? text)
     {
-        if (!DateTime.TryParseExact(text, [BoxFormat, "yyyy-MM-dd'T'HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime local))
+        if (!DateTime.TryParseExact(text, [BoxFormat, BoxSecondsFormat], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime local))
         {
             return null;
         }

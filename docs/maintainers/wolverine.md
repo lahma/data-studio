@@ -185,7 +185,8 @@ the log only through `StudioLogValue`.
 
 *Addresses and events.* The pages are compiled at `/wolverine` and served at `{mount}/wolverine/…`; the store and tenant travel in the query string as
 `mstore` and `mtenant`, which no other module reads. A host links to a page with `WolverinePage` and `GetStudioPath` (#318), which
-give the path below the mount as the Postgres module's do ([architecture.md](architecture.md#d31)), so that no host writes a route out; `WolverinePageTests` holds each to a served address. Audit and log events are 9700 to 9749:
+give the path below the mount as the Postgres module's do ([architecture.md](architecture.md#d31)), so that no host writes a route out; `WolverinePageTests` holds each to a served address. The Dead letter queue filtered by failure group,
+message type or failure time is linked with `WolverineDeadLetterLink` (#320), which writes its query string through the page's own filter and refuses a text the page would not keep. Audit and log events are 9700 to 9749:
 
 | Id | Name | Level | What |
 |---|---|---|---|
