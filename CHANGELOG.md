@@ -35,6 +35,10 @@ policy that made it. Nothing a host writes changes, no public type or member is 
   anything but `Read`, as [docs/diagnostics.md](docs/diagnostics.md) does. A snapshot that was read lists what it is missing with `ChecksThatCouldNotRun()`, and the Markdown
   report has a line for it. In the snapshot a visitor downloads, a check that ran out of time is `timedOut`, no longer `unavailable`.
   - **Public API:** `PostgresDiagnosticsSnapshot.ChecksThatCouldNotRun()`.
+- **Fixed, Marten and Postgres modules, *Compare with an earlier snapshot*:** the checks that failed or ran out of time, now or in the earlier snapshot, are under
+  *Not compared*, and the line at the top says that not everything was compared. It said *nothing you may see has changed* while checks could not run now. A
+  finding whose check did not check in the earlier snapshot, or that whoever saved it may not have been shown, is *May not be new*, with the reason, and no
+  longer *New*. A file saved before 3.4.1 calls a check that ran out of time unavailable, so it is not counted among those that could not run.
 - **Changed, Wolverine module, Dead letter queue and Scheduled messages:** the address keeps a time that is not a whole minute as it was given, and the box shows its
   seconds. The page cut it to the minute when it wrote the address again, which changed the range. On a message store that reports no failure groups, a page opened
   for one failure group says that the group was not applied, and no longer lists the dead letters of every group without a word.

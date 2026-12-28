@@ -410,6 +410,32 @@ public class SnapshotCompareTests
     }
 
     [Fact]
+    public async Task A_check_that_could_not_run_earlier_is_drawn_beside_its_finding_and_in_the_verdict()
+    {
+        (PostgresComponentContext context, IRenderedComponent<SnapshotMenu> menu) = await OpenAsync();
+        await using PostgresComponentContext owned = context;
+
+        PostgresDiagnosticsSnapshot current = SnapshotFileReader.Read(Encoding.UTF8.GetBytes(await SnapshotCompareFixtures.DownloadedJsonAsync(context))).Snapshot!;
+        PostgresFinding finding = current.Findings.Should().ContainSingle().Subject;
+        PostgresDiagnosticsSnapshot earlier = current with
+        {
+            GeneratedAt = current.GeneratedAt.AddDays(-1),
+            Findings = [],
+            Checks = [new PostgresCheck { Code = finding.Code, Category = finding.Category, Title = "title", DocsUrl = finding.DocsUrl, Outcome = PostgresReadOutcome.TimedOut }],
+        };
+
+        Upload(menu, "earlier.json", DiagnosticsJson.Write(earlier));
+
+        menu.WaitForAssertion(() => menu.Find(".ms-snapshot-compare-verdict").TextContent.Should().Contain("1 finding that may not be new")
+            .And.EndWith("Not everything was compared: 1 check could not run in the earlier snapshot."));
+
+        string row = menu.Find("[aria-label='Findings that changed'] tbody tr").TextContent;
+
+        row.Should().Contain("May not be new").And.Contain(finding.Title).And.Contain(": its check ran out of time in the earlier snapshot");
+        menu.Find(".ms-snapshot-compare-notcompared").TextContent.Should().Contain("1 Checks that could not run in the earlier snapshot: 1 ran out of time");
+    }
+
+    [Fact]
     public async Task A_file_that_is_not_a_snapshot_is_told_so()
     {
         (PostgresComponentContext context, IRenderedComponent<SnapshotMenu> menu) = await OpenAsync();

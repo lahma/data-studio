@@ -16,8 +16,11 @@ internal enum SnapshotCompareOutcome
 /// <summary>What happened to a finding between the two snapshots.</summary>
 internal enum SnapshotChangeKind
 {
-    /// <summary>Reported now, not in the earlier snapshot.</summary>
+    /// <summary>Reported now, and not in the earlier snapshot, whose own run of the check would have reported it.</summary>
     New,
+
+    /// <summary>Reported now, by a check the earlier snapshot has no judgement of: it may have been there then, unseen.</summary>
+    MayNotBeNew,
 
     /// <summary>In both, and more severe now.</summary>
     Worse,
@@ -46,6 +49,7 @@ internal enum SnapshotChangeKind
 /// <param name="Title">The title, now's where there is one.</param>
 /// <param name="SeverityBefore">The earlier severity, when the earlier snapshot had it.</param>
 /// <param name="SeverityNow">The current severity, when the current view has it.</param>
+/// <param name="Why">Why it is <see cref="SnapshotChangeKind.MayNotBeNew" />; <see langword="null" /> for every other kind.</param>
 internal sealed record SnapshotFindingChange(
     SnapshotChangeKind Kind,
     string Code,
@@ -53,11 +57,13 @@ internal sealed record SnapshotFindingChange(
     string? Subject,
     string Title,
     PostgresSeverity? SeverityBefore,
-    PostgresSeverity? SeverityNow);
+    PostgresSeverity? SeverityNow,
+    string? Why = null);
 
 /// <summary>
-/// Something the compare did not (or could not) say, and why: a count and the reason, never the items. A section the visitor is
-/// short of now is here with the current view's own sentence, and nothing of the file's content for it is drawn.
+/// Something the compare did not (or could not) say, and why: a count and the reason, never the items - but for the codes of
+/// checks that could not run, where the current view has the check too. A section the visitor is short of now is here with the
+/// current view's own sentence, and nothing of the file's content for it is drawn.
 /// </summary>
 /// <param name="What">What was left out: a section's name, or "Earlier findings".</param>
 /// <param name="Count">How many items; zero when it is a whole section.</param>
@@ -150,7 +156,10 @@ internal sealed record SnapshotComparison
     /// <summary>What wrote the earlier file ("MartenStudio 1.2.0" from 1.x, "Data Studio 2.0.0" from 2.0), kept to 512 characters.</summary>
     public string? EarlierProducer { get; init; }
 
-    /// <summary>The verdict, in a line: how many findings are new, worse, better or gone, and what else moved.</summary>
+    /// <summary>
+    /// The verdict, in a line: how many findings are new, worse, better or gone, what else moved, and how many checks could not run
+    /// on either side, so that "nothing has changed" is never said of what was not compared.
+    /// </summary>
     public string Verdict { get; init; } = string.Empty;
 
     /// <summary>Notices: another database, another product, an earlier snapshot that read nothing.</summary>

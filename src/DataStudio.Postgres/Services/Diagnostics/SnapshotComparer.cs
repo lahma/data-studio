@@ -170,6 +170,8 @@ internal static class SnapshotComparer
     {
         private readonly PostgresDiagnosticsSnapshot now = view.Snapshot;
         private readonly Dictionary<string, int> goneCounts = new(StringComparer.Ordinal);
+        private int couldNotRunNow;
+        private int couldNotRunEarlier;
 
         public List<SnapshotFindingChange> FindingChanges { get; } = [];
 
@@ -200,6 +202,11 @@ internal static class SnapshotComparer
             List<string> parts = [];
 
             AddCount(parts, FindingChanges.Count(static x => x.Kind == SnapshotChangeKind.New), "new finding", "new findings");
+            AddCount(
+                parts,
+                FindingChanges.Count(static x => x.Kind == SnapshotChangeKind.MayNotBeNew),
+                "finding that may not be new",
+                "findings that may not be new");
             AddCount(parts, FindingChanges.Count(static x => x.Kind == SnapshotChangeKind.Worse), "worse");
             AddCount(parts, FindingChanges.Count(static x => x.Kind == SnapshotChangeKind.Better), "better");
             AddCount(parts, FindingChanges.Count(static x => x.Kind == SnapshotChangeKind.NoLongerReported), "no longer reported");
@@ -213,7 +220,21 @@ internal static class SnapshotComparer
             string span = basis.EarlierAt is { } then && basis.NowAt is { } at && at >= then ? TableText.Span(at - then) + " earlier" : "earlier";
             string head = "Compared with the snapshot from " + span + ": ";
 
-            return head + (parts.Count == 0 ? "nothing you may see has changed." : string.Join(", ", parts) + ".");
+            List<string> missed = [];
+            AddCount(missed, couldNotRunNow, "check could not run now", "checks could not run now");
+            AddCount(
+                missed,
+                couldNotRunEarlier,
+                couldNotRunNow > 0 ? "in the earlier snapshot" : "check could not run in the earlier snapshot",
+                couldNotRunNow > 0 ? null : "checks could not run in the earlier snapshot");
+
+            if (missed.Count == 0)
+            {
+                return head + (parts.Count == 0 ? "nothing you may see has changed." : string.Join(", ", parts) + ".");
+            }
+
+            return head + (parts.Count == 0 ? "nothing that could be compared has changed" : string.Join(", ", parts))
+                + ". Not everything was compared: " + string.Join(", and ", missed) + ".";
         }
 
         // ------------------------------------------------------------------------------------------------
@@ -269,7 +290,9 @@ internal static class SnapshotComparer
 
             foreach (PostgresFinding after in now.Findings.Where(x => !earlierKeys.Contains(x.Key)))
             {
-                FindingChanges.Add(Change(SnapshotChangeKind.New, after, null, after.Severity));
+                string? why = WhyNotNew(after);
+
+                FindingChanges.Add(Change(why is null ? SnapshotChangeKind.New : SnapshotChangeKind.MayNotBeNew, after, null, after.Severity) with { Why = why });
             }
 
             foreach ((string why, int count) in goneCounts.OrderBy(static x => x.Key, StringComparer.Ordinal))
@@ -281,7 +304,79 @@ internal static class SnapshotComparer
             {
                 NotCompared.Add(new SnapshotNotCompared("Findings not shown to you now", now.FindingsWithheld, withheld));
             }
+
+            couldNotRunNow = CouldNotRun(now, "Checks that could not run now", "so findings may be missing now");
+            couldNotRunEarlier = CouldNotRun(earlier, "Checks that could not run in the earlier snapshot", "so findings may be missing there");
         }
+
+        /// <summary>
+        /// Adds the row of the checks that could not run on one side, and returns how many there are. A check is named where the
+        /// current view has it and the visitor is past its gate, and otherwise counted (P2, P3): the snapshot of the current view
+        /// never lists one below the gate, but the file does when somebody past it wrote it.
+        /// </summary>
+        private int CouldNotRun(PostgresDiagnosticsSnapshot side, string what, string consequence)
+        {
+            PostgresCheck[] missed = [.. side.ChecksThatCouldNotRun().DistinctBy(static x => x.Code, StringComparer.Ordinal)];
+
+            if (missed.Length == 0)
+            {
+                return 0;
+            }
+
+            HashSet<string> shown = [.. view.Report.Checks.Where(static x => x.BelowGate is null).Select(static x => x.Code)];
+            List<string> reasons = [];
+
+            Add([.. missed.Where(static x => x.Outcome == PostgresReadOutcome.TimedOut)], "ran out of time");
+            Add([.. missed.Where(static x => x.Outcome != PostgresReadOutcome.TimedOut)], "failed");
+            NotCompared.Add(new SnapshotNotCompared(
+                what,
+                missed.Length,
+                string.Join(", ", reasons) + ", " + consequence
+                    + (missed.All(x => shown.Contains(x.Code)) ? null : "; a check your view does not show is not named")));
+
+            return missed.Length;
+
+            void Add(PostgresCheck[] checks, string how)
+            {
+                if (checks.Length == 0)
+                {
+                    return;
+                }
+
+                string[] named = [.. checks.Select(static x => x.Code).Where(shown.Contains).Take(MaxListed)];
+
+                reasons.Add(checks.Length.ToString("N0", Invariant) + " " + how
+                    + (named.Length == 0 ? null : " (" + string.Join(", ", named) + (named.Length < checks.Length ? " and others" : null) + ")"));
+            }
+        }
+
+        /// <summary>
+        /// Why a finding the earlier snapshot does not have may not be called new, or <see langword="null" /> when the earlier
+        /// snapshot would have had it: only a check that ran there can have found nothing, and only what its author was shown
+        /// is in the file.
+        /// </summary>
+        private string? WhyNotNew(PostgresFinding after) =>
+            earlier.Checks.FirstOrDefault(x => string.Equals(x.Code, after.Code, StringComparison.Ordinal))?.Outcome switch
+            {
+                PostgresReadOutcome.Read => MayHaveBeenLeftOut(after)
+                    ? "the earlier snapshot leaves out findings its author was not shown, and this may have been one"
+                    : null,
+                null or PostgresReadOutcome.NotFound => "the earlier snapshot has no result of its check",
+                PostgresReadOutcome.TimedOut => "its check ran out of time in the earlier snapshot",
+                PostgresReadOutcome.Withheld => "the earlier snapshot does not show its check's findings",
+                PostgresReadOutcome.Unavailable or PostgresReadOutcome.NotApplicable => "its check did not check in the earlier snapshot",
+                _ => "its check failed in the earlier snapshot",
+            };
+
+        /// <summary>
+        /// Whether the earlier snapshot's author may have been short of this one finding while its check was shown to them: it is
+        /// about a tenant, or about a table in a schema the database browser gates (<c>HealthService.ShowAsync</c>). The file
+        /// says only how many findings were left out, so one that needs no gate of its own is still new.
+        /// </summary>
+        private bool MayHaveBeenLeftOut(PostgresFinding after) =>
+            earlier.FindingsWithheld > 0
+            && (after.TenantId is not null
+                || view.Report.Findings.Any(x => x.Finding.GatedSchemas.Count > 0 && string.Equals(x.Finding.Key, after.Key, StringComparison.Ordinal)));
 
         /// <summary>
         /// Why an earlier finding that is not in the current view may not be called "no longer reported" - or <see langword="null" />

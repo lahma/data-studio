@@ -562,13 +562,17 @@ accepted or no longer reported; statements and tables that moved; the database's
 definition, validity or size, and the scans between the two (the later count minus the earlier, or a sentence that the statistics
 were reset between them rather than a negative number); the write-ahead log written between
 the two; new checksum failures; settings and extensions; and the Connection page's settings, compared as that page shows
-each (a password or an `Options` value is never shown, only that it changed). Four rules hold it:
+each (a password or an `Options` value is never shown, only that it changed). Five rules hold it:
 
 - **The file is yours and is kept nowhere.** It is read in your circuit, compared and dropped: not stored, cached, logged,
   audited or sent anywhere, and no link or address is built from what it holds.
 - **"Now" comes only from your current view.** "No longer reported", "no longer among the top" and "no longer among the
   largest" are said only where your current view would show the item were it there; otherwise the earlier item is counted,
   never described.
+- **A finding is new only when the earlier snapshot could have held it.** One whose check did not check there, or that
+  whoever saved the file may not have been shown, is listed as *May not be new*, with the reason. The checks that failed or
+  ran out of time, now or in the earlier snapshot, are under *Not compared*, and the line at the top says that not everything
+  was compared. A file saved before 3.4.1 calls a check that ran out of time unavailable, so it is not among them.
 - **Earlier values are drawn only beside something your current view also shows.** A section you may not see now is
   "not compared", with the page's own sentence, and nothing of the file's content for it is drawn.
 - **While the host hides document types** (`IsDocumentTypeVisible`), nothing only the earlier file names is drawn by name.

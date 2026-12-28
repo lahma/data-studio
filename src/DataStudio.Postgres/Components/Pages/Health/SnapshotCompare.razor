@@ -218,7 +218,7 @@
                                 <tr>
                                     <td class="@SnapshotCompareText.KindClass(change.Kind)">@SnapshotCompareText.Kind(change.Kind)</td>
                                     <td class="ms-table-cell-mono">@change.Code</td>
-                                    <td>@change.Title@(change.Subject is null ? null : " (" + change.Subject + ")")</td>
+                                    <td>@change.Title@(change.Subject is null ? null : " (" + change.Subject + ")")@(change.Why is null ? null : ": " + change.Why)</td>
                                     <td>@SnapshotCompareText.Severity(change)</td>
                                 </tr>
                             }

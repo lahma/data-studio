@@ -17,6 +17,7 @@ internal static class SnapshotCompareText
     public static string Kind(SnapshotChangeKind kind) => kind switch
     {
         SnapshotChangeKind.New => "New",
+        SnapshotChangeKind.MayNotBeNew => "May not be new",
         SnapshotChangeKind.Worse => "Worse",
         SnapshotChangeKind.Better => "Better",
         SnapshotChangeKind.Unchanged => "Unchanged",

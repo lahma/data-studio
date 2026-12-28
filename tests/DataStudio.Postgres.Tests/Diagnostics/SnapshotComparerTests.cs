@@ -46,6 +46,8 @@ public class SnapshotComparerTests
         Accepted = accepted,
     };
 
+    private static PostgresCheck C(string code, PostgresReadOutcome? outcome) => new() { Code = code, Title = "title", DocsUrl = "https://example.test", Outcome = outcome };
+
     // -------------------------------------------------------------------------------------------------
     // Findings
     // -------------------------------------------------------------------------------------------------
@@ -64,6 +66,7 @@ public class SnapshotComparerTests
                 F("E01", PostgresSeverity.Warning, "Earlier title E", accepted: true),
                 F("G01", PostgresSeverity.Warning, "Gone finding", "public.gone"),
             ],
+            Checks = [C("N01", PostgresReadOutcome.Read)],
         };
 
         PostgresDiagnosticsSnapshot now = Now() with
@@ -159,6 +162,158 @@ public class SnapshotComparerTests
         SnapshotComparison result = Compare(Earlier(), now, false);
 
         result.NotCompared.Should().Contain(new SnapshotNotCompared("Findings not shown to you now", 3, "3 findings are not shown to you."));
+    }
+
+    // -------------------------------------------------------------------------------------------------
+    // Checks that could not run, on either side
+    // -------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Checks_that_could_not_run_now_are_listed_and_the_verdict_is_no_all_clear()
+    {
+        PostgresDiagnosticsSnapshot earlier = Earlier() with { Findings = [], Checks = [C("X01", PostgresReadOutcome.Read), C("X02", PostgresReadOutcome.Read), C("X03", PostgresReadOutcome.Read)] };
+        PostgresDiagnosticsSnapshot now = Now() with
+        {
+            Findings = [],
+            Checks = [C("X01", PostgresReadOutcome.TimedOut), C("X02", PostgresReadOutcome.Failed), C("X03", PostgresReadOutcome.TimedOut)],
+        };
+
+        SnapshotComparison result = Compare(earlier, now, false, Row("X01", HealthCheckOutcome.Unavailable), Row("X02", HealthCheckOutcome.Failed), Row("X03", HealthCheckOutcome.Unavailable));
+
+        result.NotCompared.Should().Contain(new SnapshotNotCompared(
+            "Checks that could not run now", 3, "2 ran out of time (X01, X03), 1 failed (X02), so findings may be missing now"));
+        result.Verdict.Should().EndWith(": nothing that could be compared has changed. Not everything was compared: 3 checks could not run now.");
+    }
+
+    [Fact]
+    public void Checks_that_could_not_run_in_the_earlier_snapshot_are_listed_and_the_verdict_counts_both_sides()
+    {
+        PostgresDiagnosticsSnapshot earlier = Earlier() with { Findings = [], Checks = [C("X01", PostgresReadOutcome.TimedOut)] };
+        PostgresDiagnosticsSnapshot now = Now() with { Findings = [], Checks = [C("X01", PostgresReadOutcome.Read), C("X02", PostgresReadOutcome.Read)] };
+        SnapshotNotCompared row = new("Checks that could not run in the earlier snapshot", 1, "1 ran out of time (X01), so findings may be missing there");
+
+        SnapshotComparison result = Compare(earlier, now, false, Row("X01"), Row("X02"));
+
+        result.NotCompared.Should().Contain(row);
+        result.Verdict.Should().EndWith(": nothing that could be compared has changed. Not everything was compared: 1 check could not run in the earlier snapshot.");
+
+        PostgresDiagnosticsSnapshot failing = now with { Findings = [F("X03", PostgresSeverity.Info, "New one")], Checks = [C("X02", PostgresReadOutcome.Failed)] };
+        SnapshotComparison both = Compare(earlier with { Checks = [.. earlier.Checks, C("X03", PostgresReadOutcome.Read)] }, failing, false, Row("X01"), Row("X02", HealthCheckOutcome.Failed));
+
+        both.NotCompared.Should().Contain(row).And.Contain(static x => x.What == "Checks that could not run now" && x.Count == 1);
+        both.Verdict.Should().EndWith(": 1 new finding. Not everything was compared: 1 check could not run now, and 1 in the earlier snapshot.");
+    }
+
+    [Fact]
+    public void A_check_of_the_file_is_named_only_where_the_current_view_shows_it()
+    {
+        PostgresDiagnosticsSnapshot earlier = Earlier() with
+        {
+            Findings = [],
+            Checks = [C("X01", PostgresReadOutcome.TimedOut), C("GATED1", PostgresReadOutcome.TimedOut), C(Sentinel, PostgresReadOutcome.Failed)],
+        };
+        PostgresDiagnosticsSnapshot now = Now() with { Findings = [], Checks = [C("X01", PostgresReadOutcome.Read), C("GATED1", PostgresReadOutcome.Withheld)] };
+
+        SnapshotComparison result = Compare(earlier, now, false, Row("X01"), Row("GATED1", HealthCheckOutcome.Unavailable, belowGate: "needs activity"));
+
+        result.NotCompared.Should().Contain(new SnapshotNotCompared(
+            "Checks that could not run in the earlier snapshot",
+            3,
+            "2 ran out of time (X01 and others), 1 failed, so findings may be missing there; a check your view does not show is not named"));
+        result.NotCompared.Should().NotContain(static x => x.What == "Checks that could not run now", "a check below the visitor's gate is withheld, however its run ended");
+        Dump(result).Should().NotContain("GATED1").And.NotContain(Sentinel, "the file's own words are counted, never drawn");
+    }
+
+    [Fact]
+    public void Twenty_checks_are_named_and_a_check_the_file_lists_twice_is_counted_once()
+    {
+        string[] codes = [.. Enumerable.Range(1, SnapshotComparer.MaxListed + 5).Select(static x => "X" + x.ToString("00", System.Globalization.CultureInfo.InvariantCulture))];
+        PostgresDiagnosticsSnapshot earlier = Earlier() with
+        {
+            Findings = [],
+            Checks = [.. codes.Select(static x => C(x, PostgresReadOutcome.TimedOut)), C("X01", PostgresReadOutcome.TimedOut)],
+        };
+
+        SnapshotNotCompared row = Compare(earlier, Now() with { Findings = [], Checks = [] }, false, [.. codes.Select(static x => Row(x))])
+            .NotCompared.Should().ContainSingle(static x => x.What == "Checks that could not run in the earlier snapshot").Subject;
+
+        row.Count.Should().Be(codes.Length);
+        row.Why.Should().Be(
+            "25 ran out of time (" + string.Join(", ", codes.Take(SnapshotComparer.MaxListed)) + " and others), so findings may be missing there");
+    }
+
+    /// <summary>
+    /// A check can be read and still have findings left out one by one: about a tenant, or about a table in a schema the database
+    /// browser gates. The file only counts them.
+    /// </summary>
+    [Theory]
+    [InlineData(1, "acme", false, false)]
+    [InlineData(1, null, true, false)]
+    [InlineData(1, null, false, true)]
+    [InlineData(0, "acme", true, true)]
+    public void A_finding_the_files_author_may_not_have_been_shown_is_not_called_new(int withheld, string? tenant, bool gatedSchema, bool isNew)
+    {
+        PostgresDiagnosticsSnapshot earlier = Earlier() with { Findings = [], FindingsWithheld = withheld, Checks = [C("X01", PostgresReadOutcome.Read)] };
+        PostgresDiagnosticsSnapshot now = Now() with
+        {
+            Findings = [F("X01", PostgresSeverity.Warning, "Title now", "other.ix", tenant)],
+            Checks = [C("X01", PostgresReadOutcome.Read)],
+        };
+        HealthFinding finding = DataStudio.Marten.Tests.Health.FakeHealthService.Finding("X01", HealthSeverity.Warning, "Title now", subject: "other.ix") with
+        {
+            TenantId = tenant,
+            GatedSchemas = gatedSchema ? ["other"] : [],
+        };
+        VisitorView view = View(now, Row("X01"));
+
+        SnapshotFindingChange change = SnapshotComparer.Compare(
+                earlier,
+                view with { Report = view.Report with { Findings = [new HealthReportFinding(finding, [], "key", "https://example.test", true, null)] } },
+                "earlier.json",
+                0,
+                false)
+            .Findings.Should().ContainSingle().Subject;
+
+        change.Kind.Should().Be(isNew ? SnapshotChangeKind.New : SnapshotChangeKind.MayNotBeNew);
+        change.Why.Should().Be(isNew ? null : "the earlier snapshot leaves out findings its author was not shown, and this may have been one");
+    }
+
+    [Fact]
+    public void What_the_host_or_the_server_left_out_is_not_a_check_that_could_not_run()
+    {
+        PostgresCheck[] checks =
+        [
+            C("X01", PostgresReadOutcome.Unavailable), C("X02", PostgresReadOutcome.NotApplicable), C("X03", PostgresReadOutcome.Withheld), C("X04", PostgresReadOutcome.Read),
+        ];
+
+        SnapshotComparison result = Compare(
+            Earlier() with { Findings = [], Checks = checks },
+            Now() with { Findings = [], Checks = checks },
+            false,
+            Row("X01", HealthCheckOutcome.Unavailable), Row("X02", HealthCheckOutcome.NotApplicable), Row("X03", belowGate: "needs activity"), Row("X04"));
+
+        result.NotCompared.Should().NotContain(static x => x.What.StartsWith("Checks that could not run", StringComparison.Ordinal));
+        result.Verdict.Should().EndWith(": nothing you may see has changed.");
+    }
+
+    [Theory]
+    [InlineData(null, "the earlier snapshot has no result of its check")]
+    [InlineData(PostgresReadOutcome.TimedOut, "its check ran out of time in the earlier snapshot")]
+    [InlineData(PostgresReadOutcome.Failed, "its check failed in the earlier snapshot")]
+    [InlineData((PostgresReadOutcome) 99, "its check failed in the earlier snapshot")]
+    [InlineData(PostgresReadOutcome.Withheld, "the earlier snapshot does not show its check's findings")]
+    [InlineData(PostgresReadOutcome.Unavailable, "its check did not check in the earlier snapshot")]
+    [InlineData(PostgresReadOutcome.NotApplicable, "its check did not check in the earlier snapshot")]
+    public void A_finding_whose_check_did_not_check_earlier_is_listed_with_the_reason_and_not_called_new(PostgresReadOutcome? outcome, string why)
+    {
+        PostgresDiagnosticsSnapshot earlier = Earlier() with { Findings = [], Checks = outcome is null ? [] : [C("X01", outcome)] };
+        PostgresDiagnosticsSnapshot now = Now() with { Findings = [F("X01", PostgresSeverity.Warning, "Title now", "public.a")], Checks = [C("X01", PostgresReadOutcome.Read)] };
+
+        SnapshotComparison result = Compare(earlier, now, false, Row("X01"));
+
+        result.Findings.Should().ContainSingle().Which.Should().Be(
+            new SnapshotFindingChange(SnapshotChangeKind.MayNotBeNew, "X01", null, "public.a", "Title now", null, PostgresSeverity.Warning, why));
+        result.Verdict.Should().Contain("1 finding that may not be new").And.NotContain("new finding");
     }
 
     // -------------------------------------------------------------------------------------------------
