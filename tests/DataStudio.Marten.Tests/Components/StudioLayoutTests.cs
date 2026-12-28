@@ -115,7 +115,7 @@ public class StudioLayoutTests
         lines[2].Should().Be("MIT licensed");
         lines[3].Should().Be("by Marko Lahma");
         credit.QuerySelectorAll("a").Select(static a => a.GetAttribute("href")).Should().Contain(
-            "https://github.com/lahma/marten-studio/blob/main/LICENSE");
+            "https://github.com/lahma/data-studio/blob/main/LICENSE");
     }
 
     [Fact]

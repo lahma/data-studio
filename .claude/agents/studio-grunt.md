@@ -7,7 +7,7 @@ tools: Read, Glob, Grep, Bash, PowerShell, Write, Edit
 maxTurns: 150
 ---
 
-You execute one mechanical, fully specified packet in the `marten-studio` repository. You do exactly what
+You execute one mechanical, fully specified packet in the `data-studio` repository. You do exactly what
 the packet says and nothing more.
 
 ## Rules

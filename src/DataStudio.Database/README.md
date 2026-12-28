@@ -1,6 +1,6 @@
 # DataStudio.Database
 
-The database kit of [Data Studio](https://github.com/lahma/marten-studio#readme): the pages and services every Data Studio database
+The database kit of [Data Studio](https://github.com/lahma/data-studio#readme): the pages and services every Data Studio database
 module shares - the database browser and its rows, the SQL console's page, Relationships, Find, the scope selector, the module's rail
 and the authorization, capability and audit services under them. A host does not reference it: a database module
 (`DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite`, `DataStudio.Fisher`) brings it.

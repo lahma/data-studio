@@ -1,6 +1,6 @@
 # Data Studio for Wolverine
 
-The Wolverine module of [Data Studio](https://github.com/lahma/marten-studio#readme): a Wolverine section inside your own ASP.NET
+The Wolverine module of [Data Studio](https://github.com/lahma/data-studio#readme): a Wolverine section inside your own ASP.NET
 Core application, over the message stores of the application's own [Wolverine](https://wolverinefx.net). See the message stores,
 dead letters, stuck and scheduled messages, and handlers, read through Wolverine's own API. A read never sends a message,
 runs a handler, migrates a database or claims an envelope.
@@ -29,6 +29,6 @@ The shell's `AuthorizationPolicy` decides who gets in, and a mapping that says n
   `IWolverineWriteHook` (runs around the statement, so that your audit record can commit with it).
 - `WolverinePage.DeadLetters.GetStudioPath()` gives the path of a page below the studio's, for a link in your own menu.
 - Every mutating capability (`ReplayDeadLetters`, `DiscardDeadLetters`) is off by default and asked of your policies; see the documentation
-  for authorization and limits: [docs/wolverine.md](https://github.com/lahma/marten-studio/blob/main/docs/wolverine.md).
+  for authorization and limits: [docs/wolverine.md](https://github.com/lahma/data-studio/blob/main/docs/wolverine.md).
 
 Data Studio is not affiliated with or endorsed by the Wolverine project.

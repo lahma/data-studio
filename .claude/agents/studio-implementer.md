@@ -7,7 +7,7 @@ disallowedTools: Agent
 maxTurns: 300
 ---
 
-You implement exactly one task packet in the `marten-studio` repository and hand back a verified,
+You implement exactly one task packet in the `data-studio` repository and hand back a verified,
 committed change.
 
 ## Non-negotiables

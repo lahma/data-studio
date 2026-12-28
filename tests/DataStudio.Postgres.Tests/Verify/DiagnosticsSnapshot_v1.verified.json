@@ -53,7 +53,7 @@
             "value": "withheld - Activity-grade: call with IncludeActivity = true"
           }
         ],
-        "docsUrl": "https://github.com/lahma/marten-studio/blob/v0.5.0/docs/health/tables.md#t07-vacuum-falling-behind",
+        "docsUrl": "https://github.com/lahma/data-studio/blob/v0.5.0/docs/health/tables.md#t07-vacuum-falling-behind",
         "measuredAt": "2026-11-02T06:00:01.0000000+00:00",
         "key": "T07|dead-rows|public.orders",
         "accepted": false,
@@ -67,7 +67,7 @@
         "title": "Idle in transaction",
         "variants": [],
         "requiresActivity": true,
-        "docsUrl": "https://github.com/lahma/marten-studio/blob/v0.5.0/docs/health/connections.md#c04-idle-in-transaction",
+        "docsUrl": "https://github.com/lahma/data-studio/blob/v0.5.0/docs/health/connections.md#c04-idle-in-transaction",
         "outcome": "withheld",
         "reason": null,
         "sqlState": null,
@@ -82,7 +82,7 @@
           "inserts"
         ],
         "requiresActivity": false,
-        "docsUrl": "https://github.com/lahma/marten-studio/blob/v0.5.0/docs/health/tables.md#t07-vacuum-falling-behind",
+        "docsUrl": "https://github.com/lahma/data-studio/blob/v0.5.0/docs/health/tables.md#t07-vacuum-falling-behind",
         "outcome": "read",
         "reason": null,
         "sqlState": null,
@@ -94,7 +94,7 @@
         "title": "Never analysed, or stale statistics",
         "variants": [],
         "requiresActivity": false,
-        "docsUrl": "https://github.com/lahma/marten-studio/blob/v0.5.0/docs/health/tables.md#t08-never-analysed-or-stale-statistics",
+        "docsUrl": "https://github.com/lahma/data-studio/blob/v0.5.0/docs/health/tables.md#t08-never-analysed-or-stale-statistics",
         "outcome": "unavailable",
         "reason": "Not checked: this needs pg_read_all_stats for role studio_reader.",
         "sqlState": "42501",

@@ -4,7 +4,7 @@
 dotnet add package DataStudio
 ```
 
-The shell of [Data Studio](https://github.com/lahma/marten-studio#readme): an embeddable Blazor Server admin UI that a
+The shell of [Data Studio](https://github.com/lahma/data-studio#readme): an embeddable Blazor Server admin UI that a
 host mounts once. It draws the document, the layout, the rail, the capability chip, the front page, the Activity page and
 the JSON viewer, and serves the studio's one stylesheet and script. It shows nothing by itself: the modules attach to it.
 Every module package brings it at exactly its own version, so most hosts never reference it directly.

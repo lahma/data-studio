@@ -4,7 +4,7 @@
 dotnet add package DataStudio.Postgres.Diagnostics
 ```
 
-The diagnostics engine of [Data Studio](https://github.com/lahma/marten-studio#readme), as a package of its own with **no
+The diagnostics engine of [Data Studio](https://github.com/lahma/data-studio#readme), as a package of its own with **no
 ASP.NET Core in it**: the health sweep and its checks, the facts they read, `IPostgresDiagnostics` and its typed,
 stable-coded read model, and an opt-in health check built on `Microsoft.Extensions.Diagnostics.HealthChecks`. It answers
 "is this database healthy, and what should I look at?" for any host that registers an `NpgsqlDataSource` - a worker, a job
@@ -50,8 +50,8 @@ it).
 
 The long form - the request and the snapshot, findings and their codes, `IncludeActivity`, cost, the JSON shape and what it
 guarantees - is
-[`docs/diagnostics.md`](https://github.com/lahma/marten-studio/blob/main/docs/diagnostics.md), and a complete worker is
-[`samples/DataStudio.Sample.Postgres.Worker`](https://github.com/lahma/marten-studio/tree/main/samples/DataStudio.Sample.Postgres.Worker).
+[`docs/diagnostics.md`](https://github.com/lahma/data-studio/blob/main/docs/diagnostics.md), and a complete worker is
+[`samples/DataStudio.Sample.Postgres.Worker`](https://github.com/lahma/data-studio/tree/main/samples/DataStudio.Sample.Postgres.Worker).
 A release of any size may break the public API, the read model included; what is promised is in
-[`docs/stability.md`](https://github.com/lahma/marten-studio/blob/main/docs/stability.md): a finding's code never changes
+[`docs/stability.md`](https://github.com/lahma/data-studio/blob/main/docs/stability.md): a finding's code never changes
 meaning.

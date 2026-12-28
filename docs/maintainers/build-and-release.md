@@ -379,7 +379,8 @@ Three things about the exchange are worth not rediscovering:
 None of these can be done from this repository, and the first tag will fail without the first two:
 
 1. **nuget.org → Trusted Publishing → one policy, which exists already.** Policy owner `lahma`; Repository Owner `lahma`;
-   Repository `marten-studio`; Workflow File `publish.yml` (**filename only** — not `release.yml`, and not the
+   Repository `data-studio` (`marten-studio` until the repository was renamed on 2026-12-28; the policy must name the new one before the next tag, or the
+   token exchange answers 401); Workflow File `publish.yml` (**filename only** — not `release.yml`, and not the
    `.github/workflows/` path); Environment `nuget`. The policy is not limited to one package id: the key it mints pushes
    every id of the repository, including one that does not exist yet (confirmed by the policy owner, 2026-10-26), so the
    seven 2.0 ids (`DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Marten`,

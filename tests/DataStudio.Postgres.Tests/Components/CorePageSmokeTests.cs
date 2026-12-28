@@ -56,7 +56,7 @@ public class CorePageSmokeTests
         lines[3].Should().Be("by Marko Lahma");
         rail.Find(".ms-sidebar-inner").LastElementChild!.ClassList.Should().Contain("ms-rail-credit", "the credit is the last thing in the rail's column, after the list");
         credit.QuerySelectorAll("a").Select(static a => a.GetAttribute("href")).Should().Contain(
-            "https://github.com/lahma/marten-studio/blob/main/LICENSE");
+            "https://github.com/lahma/data-studio/blob/main/LICENSE");
     }
 
     [Fact]

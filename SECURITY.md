@@ -20,7 +20,7 @@ the fixes for GHSA-q4xm-rhx9-xjm4 and GHSA-frqq-p5g3-8jq5 (9.39.0), which was th
 ## Reporting a vulnerability
 
 Please do not open a public issue. Report it privately through the repository's
-[Security tab](https://github.com/lahma/marten-studio/security) ("Report a vulnerability"), with what you found, the
+[Security tab](https://github.com/lahma/data-studio/security) ("Report a vulnerability"), with what you found, the
 version, and how to reproduce it. You will get an answer within a week, and a fix, an advisory and a release as soon as one
 is ready; you are credited in the advisory unless you ask not to be.
 

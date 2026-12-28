@@ -52,7 +52,7 @@ partial class Build
     /// Any non-empty User-Agent will do, but there must be one - see
     /// <see cref="GetTrustedPublishingApiKey"/>.
     /// </summary>
-    const string NuGetUserAgent = "marten-studio-build/1.0";
+    const string NuGetUserAgent = "data-studio-build/1.0";
 
     /// <summary>The workflow file the nuget.org trusted publishing policy is scoped to.</summary>
     /// <remarks>
@@ -715,7 +715,7 @@ partial class Build
                 : $"nuget.org token exchange failed ({(int) x.StatusCode}): " +
                   $"{x.Content.ReadAsStringAsync().GetAwaiter().GetResult()}. A 400 means the request shape is " +
                   "wrong (checked before any policy lookup); a 401 means no trusted publishing policy matched " +
-                  $"repository lahma/marten-studio, workflow file {PublishWorkflowFile}, environment nuget and " +
+                  $"repository lahma/data-studio, workflow file {PublishWorkflowFile}, environment nuget and " +
                   $"creator '{NuGetUser}'.")
             .GetBodyAsJsonObject().GetAwaiter().GetResult();
 

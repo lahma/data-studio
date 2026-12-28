@@ -4,7 +4,7 @@
 dotnet add package DataStudio.Postgres
 ```
 
-The Postgres module of [Data Studio](https://github.com/lahma/marten-studio#readme): an embeddable Blazor Server admin UI
+The Postgres module of [Data Studio](https://github.com/lahma/data-studio#readme): an embeddable Blazor Server admin UI
 for the PostgreSQL databases an ASP.NET Core application already registers as `NpgsqlDataSource`, shipped as MIT-licensed
 Razor Class Libraries. You add `AddDataStudio().AddPostgres()` to your container and `MapDataStudio()` to your endpoint
 pipeline, and the studio runs inside your own application against *its own* data sources: a database browser for tables,
@@ -23,7 +23,7 @@ pinned onto your host, no middleware ordering requirement, no altered authentica
 never maps them is byte-for-byte the application it was.
 
 The long form, with every option and the reasons behind them, is
-[`docs/postgres.md`](https://github.com/lahma/marten-studio/blob/main/docs/postgres.md).
+[`docs/postgres.md`](https://github.com/lahma/data-studio/blob/main/docs/postgres.md).
 
 ## Install
 
@@ -34,11 +34,11 @@ MSBuild target, no runtime assembly), and
 with `Npgsql` - floor `9.0.4`, tested at 9.0.4 and 11.0.0 - and the `Microsoft.Extensions.*` abstractions), each at exactly
 its own version, and takes everything else from the shared framework. It references no Marten, JasperFx or Weasel
 package. Target framework: `net10.0`. PostgreSQL 15 to 19 are tested, and 14 still works
-([`docs/postgres-versions.md`](https://github.com/lahma/marten-studio/blob/main/docs/postgres-versions.md)).
+([`docs/postgres-versions.md`](https://github.com/lahma/data-studio/blob/main/docs/postgres-versions.md)).
 
 **Which package.** Want the UI: this one. Want only the findings in your own code - a worker that mails a daily summary, a
 shared library, a job host with nothing to mount - take `DataStudio.Postgres.Diagnostics` alone: it has no ASP.NET Core in
-it ([`docs/diagnostics.md`](https://github.com/lahma/marten-studio/blob/main/docs/diagnostics.md#without-the-ui)). A
+it ([`docs/diagnostics.md`](https://github.com/lahma/data-studio/blob/main/docs/diagnostics.md#without-the-ui)). A
 Kafka section for the same studio is `DataStudio.Kafka`. The packages are released together at one version,
 and each depends on exactly its own version of the ones below it (`[x.y.z]` in the nuspec), so a central `PackageVersion`
 for any of them must equal this package's, or be removed: `AddPostgres()` checks the packages beneath it at startup and
@@ -69,7 +69,7 @@ app.MapDataStudio().RequireAuthorization();
 The studio is then at `/studio` (its pages under `/studio/postgres`), showing the structure of the `public` schema of the
 application's unkeyed data source, behind whatever `RequireAuthorization()` means in your application. The sample host
 does it with every option spelled out - this block is compiled from
-[`samples/DataStudio.Sample.Postgres/Program.cs`](https://github.com/lahma/marten-studio/blob/main/samples/DataStudio.Sample.Postgres/Program.cs),
+[`samples/DataStudio.Sample.Postgres/Program.cs`](https://github.com/lahma/data-studio/blob/main/samples/DataStudio.Sample.Postgres/Program.cs),
 so it cannot drift:
 
 <!-- snippet: readme_register -->
@@ -202,7 +202,7 @@ schema only `"*"` admits `BrowseDatabase`, each with the write policy. A name in
 ## Options
 
 The shell's (`DataStudioOptions`: `Path`, `Title`, `ApplicationPath`, `AuthorizationPolicy`, `ReadOnly` and
-`RefreshInterval`) are in the [setup guide](https://github.com/lahma/marten-studio/blob/main/docs/setup.md#options). This module's are every property of
+`RefreshInterval`) are in the [setup guide](https://github.com/lahma/data-studio/blob/main/docs/setup.md#options). This module's are every property of
 `PostgresOptions`:
 
 | Option | Default | |
@@ -241,7 +241,7 @@ catalog's page counts) and **Replication** (slots, standbys, the archiver, WAL, 
 table or view by name or a statement by queryid, through the page it opens and under that page's gate.
 
 **Database › Connection** (the long form is
-[`docs/connection.md`](https://github.com/lahma/marten-studio/blob/main/docs/connection.md)) shows how your application
+[`docs/connection.md`](https://github.com/lahma/data-studio/blob/main/docs/connection.md)) shows how your application
 actually connects. A strip of facts gives the server and database, the role, whether the connection is encrypted and
 whether the server's certificate is checked, the pool, the Npgsql version loaded and any managed platform or pooler in
 front. "Worth a look" lists what the health advisor found about the connection and what the studio would change -
@@ -264,7 +264,7 @@ records it (typed SQL in the console included): keep that category at Informatio
 The health advisor runs only while a Health page or the Overview is open, or the health check is probed, at most once
 per `HealthInterval` per database, in a read-only transaction, without DDL and without a lock beyond what a read takes.
 Its checks and their codes are listed in
-[`docs/health/codes.md`](https://github.com/lahma/marten-studio/blob/main/docs/health/codes.md). T20 says when a
+[`docs/health/codes.md`](https://github.com/lahma/data-studio/blob/main/docs/health/codes.md). T20 says when a
 range-partitioned table is running out of partitions: a time range by its clock, a `smallint`, `integer` or `bigint`
 range by where its rows stop, from the partitions' estimated rows and without opening one.
 
@@ -274,7 +274,7 @@ it reads, estimated and actual rows and loops, its share of the plan's time or c
 transaction, so a write its guard misses is refused by Postgres (`25006`). **Query › Plan** is the same gate as a page of its own:
 write a statement, or paste a plan's JSON (which reads nothing), and get it drawn as a tree and a table of every node, with a
 summary, the critical path, heat colouring and an export, including one for speedscope. Under every plan, **plan insights** (P01-P20,
-[`docs/health/plans.md`](https://github.com/lahma/marten-studio/blob/main/docs/health/plans.md)) point at what is wrong
+[`docs/health/plans.md`](https://github.com/lahma/data-studio/blob/main/docs/health/plans.md)) point at what is wrong
 with it. Operations › Statements opens one statement's drill-in (`?queryid=`): its text, its counters and its generic
 plan, planned as `SqlConsoleRole` behind the page's own gate, masked as the text is, and audited. Where a plan's
 sequential scan filters on plain columns, **What if?** plans the statement again with an index on them imagined by
@@ -336,7 +336,7 @@ would list, and for each the findings, with stable codes and variants, and Stora
 sections. It answers host code, not a visitor; Activity-grade data needs `IncludeActivity`, off by default; and the
 studio never serves a result. With no UI to mount, take `DataStudio.Postgres.Diagnostics` and `AddPostgresDiagnostics()` for the
 same API alone. See
-[`docs/diagnostics.md`](https://github.com/lahma/marten-studio/blob/main/docs/diagnostics.md).
+[`docs/diagnostics.md`](https://github.com/lahma/data-studio/blob/main/docs/diagnostics.md).
 
 ## Security model and limits
 
@@ -352,11 +352,11 @@ same API alone. See
 - **It cannot honour another application's `IsDocumentTypeVisible`.** A Marten store's database belongs in the Marten
   module, where the store's tenancy, soft deletes and visibility apply.
 
-The long form is [`docs/postgres.md`](https://github.com/lahma/marten-studio/blob/main/docs/postgres.md),
+The long form is [`docs/postgres.md`](https://github.com/lahma/data-studio/blob/main/docs/postgres.md),
 and the security model in full is
-[`docs/security.md`](https://github.com/lahma/marten-studio/blob/main/docs/security.md). A release of any size may break the
+[`docs/security.md`](https://github.com/lahma/data-studio/blob/main/docs/security.md). A release of any size may break the
 public API; what is promised is in
-[`docs/stability.md`](https://github.com/lahma/marten-studio/blob/main/docs/stability.md).
+[`docs/stability.md`](https://github.com/lahma/data-studio/blob/main/docs/stability.md).
 
 ## License
 

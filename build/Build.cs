@@ -18,7 +18,7 @@ using Serilog;
 using Project = Fallout.Solutions.Project;
 
 /// <summary>
-/// The Fallout orchestrator for marten-studio.
+/// The Fallout orchestrator for data-studio.
 /// </summary>
 /// <remarks>
 /// Restore / Compile / Test come from the Fallout.Components interfaces. Only six things are

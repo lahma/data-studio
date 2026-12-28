@@ -33,7 +33,7 @@ ALTER TABLE "public"."orders" SET (autovacuum_vacuum_scale_factor = 0.02);
 
 Vacuums it at 2\% dead rows instead of 20\%\.
 
-[About T07](<https://github.com/lahma/marten-studio/blob/v0.5.0/docs/health/tables.md#t07-vacuum-falling-behind>)
+[About T07](<https://github.com/lahma/data-studio/blob/v0.5.0/docs/health/tables.md#t07-vacuum-falling-behind>)
 
 ## Accepted checks
 

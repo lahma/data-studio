@@ -214,7 +214,7 @@ public class HealthCheckConventionTests
     [InlineData(null, "blob/main/docs/health/")]
     public void The_docs_link_is_pinned_to_the_release_tag(string? informational, string expected)
     {
-        HealthCheckInfo.DocsRootFor(informational).Should().Be("https://github.com/lahma/marten-studio/" + expected);
+        HealthCheckInfo.DocsRootFor(informational).Should().Be("https://github.com/lahma/data-studio/" + expected);
     }
 
     // -----------------------------------------------------------------------------------------------

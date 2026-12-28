@@ -1,6 +1,6 @@
 # DataStudio.JasperFx
 
-The store kit of [Data Studio](https://github.com/lahma/marten-studio#readme): the pages and services every Data Studio event-store module
+The store kit of [Data Studio](https://github.com/lahma/data-studio#readme): the pages and services every Data Studio event-store module
 shares - documents, streams and events, projections and the async daemon, tenants and stores. A host does not reference it: a store module
 (`DataStudio.Marten`, `DataStudio.Fisher`) brings it.
 

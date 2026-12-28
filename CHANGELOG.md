@@ -22,6 +22,8 @@ policy that made it. Nothing a host writes changes, no public type or member mov
   store's own tables in the database browser, or of a schema script, was not in the log as 9203. They name the store and database that were found, as they are
   registered, and so does the question that the Fisher module's *Find by id* asks the store policy about each document's tenant. A capability that is off refuses
   before anything is looked up, and that entry still names no database.
+- **Changed, every package:** the repository is [github.com/lahma/data-studio](https://github.com/lahma/data-studio). The packages' project and repository addresses,
+  the links in the READMEs and in the studio's rail, and a health finding's documentation link name it. The old addresses redirect.
 - **The log:** the new event 9239 has the exception where a part of a page names only its type, a Warning once per ten minutes for each action, source, database
   and kind of failure. It replaces the Marten module's warnings with no number for the lists of documents, a document, the Schema page's tabs and Configuration's
   databases. The Fisher module logged such a failure at Debug.
@@ -3676,7 +3678,7 @@ health checks, Amazon Aurora awareness, PostgreSQL 14 to 18 as a tested range, a
 # 0.1.1
 
 - The detail view of a document whose type has a `[Version]` property no longer answers 500 and
-  terminates the Blazor circuit ([#1](https://github.com/lahma/marten-studio/issues/1)). Marten
+  terminates the Blazor circuit ([#1](https://github.com/lahma/data-studio/issues/1)). Marten
   registers a *search-only* duplicated field for every metadata column a Marten attribute names a member
   for — `[Version]`, `[CreatedAt]`, `[TenantId]` and the rest — so that a LINQ comparison against the
   member reads the column rather than the JSON. It carries the metadata column's own name, `mt_version`,
@@ -3692,7 +3694,7 @@ health checks, Amazon Aurora awareness, PostgreSQL 14 to 18 as a tested range, a
   with no capability at all), the SQL console's Postgres notices, and the destructive-statement list in
   the schema migration dialog.
 - The package no longer ships a Blazor JS initializer, so a host that runs a Blazor app of its own stops
-  fetching a studio script on every page it serves ([#2](https://github.com/lahma/marten-studio/issues/2)).
+  fetching a studio script on every page it serves ([#2](https://github.com/lahma/data-studio/issues/2)).
   A `*.lib.module.js` in an RCL's `wwwroot` is a JS initializer by convention, and Blazor loads the
   initializers of every referenced RCL into *every* Blazor app in the process — from the site root, on
   pages that never mention the studio. With `AuthorizationPolicy` set that path is authorized too, so the

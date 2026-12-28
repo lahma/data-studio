@@ -21,7 +21,7 @@ store's databases.
 
 | | |
 |---|---|
-| [![Document list](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/documents-list.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/documents-list.png) | [![Stream detail](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/stream-detail.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/stream-detail.png) |
+| [![Document list](https://raw.githubusercontent.com/lahma/data-studio/main/docs/screenshots/documents-list.png)](https://github.com/lahma/data-studio/blob/main/docs/screenshots/documents-list.png) | [![Stream detail](https://raw.githubusercontent.com/lahma/data-studio/main/docs/screenshots/stream-detail.png)](https://github.com/lahma/data-studio/blob/main/docs/screenshots/stream-detail.png) |
 | **Documents**: a `field:value` search, and whether an index serves it | **A stream**: the timeline, each event's JSON and headers, and time travel |
 
 ## Postgres
@@ -33,7 +33,7 @@ transaction. To use the health findings in your own code without any UI, take `D
 
 | | |
 |---|---|
-| [![Health](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/health.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/health.png) | [![Query plan](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/postgres-query-plan.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/postgres-query-plan.png) |
+| [![Health](https://raw.githubusercontent.com/lahma/data-studio/main/docs/screenshots/health.png)](https://github.com/lahma/data-studio/blob/main/docs/screenshots/health.png) | [![Query plan](https://raw.githubusercontent.com/lahma/data-studio/main/docs/screenshots/postgres-query-plan.png)](https://github.com/lahma/data-studio/blob/main/docs/screenshots/postgres-query-plan.png) |
 | **Health**: findings by area, each with its evidence, a confidence and the fix | **Query**: the SQL console draws the plan and points out what is wrong with it |
 
 ## SQLite
@@ -52,7 +52,7 @@ connections of its own, in read-only transactions, and refuses what could still 
 
 | | |
 |---|---|
-| [![Firebird monitoring](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/firebird-monitoring.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/firebird-monitoring.png) | [![Firebird query plan](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/firebird-query-plan.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/firebird-query-plan.png) |
+| [![Firebird monitoring](https://raw.githubusercontent.com/lahma/data-studio/main/docs/screenshots/firebird-monitoring.png)](https://github.com/lahma/data-studio/blob/main/docs/screenshots/firebird-monitoring.png) | [![Firebird query plan](https://raw.githubusercontent.com/lahma/data-studio/main/docs/screenshots/firebird-query-plan.png)](https://github.com/lahma/data-studio/blob/main/docs/screenshots/firebird-query-plan.png) |
 | **Monitoring**: how far cleanup is behind, the connection that holds it back, and what is running | **Query**: the server's own plan drawn as a tree, its index reads, full scans and sorts marked |
 
 ## Fisher
@@ -69,7 +69,7 @@ applied, export what you find and tail topics live. It never creates a topic, co
 
 | | |
 |---|---|
-| [![Kafka topic](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/kafka-topic.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/kafka-topic.png) | [![Kafka search](https://raw.githubusercontent.com/lahma/marten-studio/main/docs/screenshots/kafka-search.png)](https://github.com/lahma/marten-studio/blob/main/docs/screenshots/kafka-search.png) |
+| [![Kafka topic](https://raw.githubusercontent.com/lahma/data-studio/main/docs/screenshots/kafka-topic.png)](https://github.com/lahma/data-studio/blob/main/docs/screenshots/kafka-topic.png) | [![Kafka search](https://raw.githubusercontent.com/lahma/data-studio/main/docs/screenshots/kafka-search.png)](https://github.com/lahma/data-studio/blob/main/docs/screenshots/kafka-search.png) |
 | **A topic**: partitions, watermarks, configuration and each consumer group's lag | **Search**: records in a time window, showing exactly what was read |
 
 ## Wolverine
@@ -79,7 +79,7 @@ letters with their exceptions, headers and bodies, the messages no node is movin
 Wolverine found. Turn on the capabilities you need to replay or discard dead letters. A read never sends a message, runs a handler, migrates a database or
 claims an envelope: everything is read through Wolverine's own API.
 
-There are more screenshots in [docs/screenshots.md](https://github.com/lahma/marten-studio/blob/main/docs/screenshots.md).
+There are more screenshots in [docs/screenshots.md](https://github.com/lahma/data-studio/blob/main/docs/screenshots.md).
 
 ## Install
 
@@ -102,9 +102,9 @@ dotnet add package DataStudio.Marten
 
 The sixteen packages are released together at one version and pin each other exactly, so upgrade them together. Any release
 may change what your code compiles against, so pin the version you tested
-([docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md)). Depending on the module, they need
+([docs/stability.md](https://github.com/lahma/data-studio/blob/main/docs/stability.md)). Depending on the module, they need
 `Marten` (floor `10.0.0`, below 11), `Npgsql` (floor `9.0.4`), `Microsoft.Data.Sqlite.Core` (floor `8.0.0`, no native SQLite), `FirebirdSql.Data.FirebirdClient` (floor `10.3.4`), `Fisher` (`[2.0.0, 3.0.0)`), `Confluent.Kafka` (floor `2.14.0`) or `Dekaf` (floor
-`1.34.0`). PostgreSQL 15 to 19 and Firebird 3.0, 4.0 and 5.0 are tested. [docs/setup.md](https://github.com/lahma/marten-studio/blob/main/docs/setup.md#packages-and-modules)
+`1.34.0`). PostgreSQL 15 to 19 and Firebird 3.0, 4.0 and 5.0 are tested. [docs/setup.md](https://github.com/lahma/data-studio/blob/main/docs/setup.md#packages-and-modules)
 explains what each package brings.
 
 ## Quick start
@@ -138,7 +138,7 @@ builder.Services
     });
 ```
 
-[docs/setup.md](https://github.com/lahma/marten-studio/blob/main/docs/setup.md) has the full registration (compiled from
+[docs/setup.md](https://github.com/lahma/data-studio/blob/main/docs/setup.md) has the full registration (compiled from
 the sample, so it stays current), every option, the optional ASP.NET Core health check, and notes on tenancy and hosting.
 
 ### The first five minutes
@@ -164,9 +164,9 @@ the sample, so it stays current), every option, the optional ASP.NET Core health
 - **Secrets stay hidden.** A connection string is never shown, only its individual settings. Kafka values are redacted
   inside the engine, by rules you declare, before any page, export or log sees them.
 
-More in [docs/authorization.md](https://github.com/lahma/marten-studio/blob/main/docs/authorization.md), the threat model
-in [docs/security.md](https://github.com/lahma/marten-studio/blob/main/docs/security.md) and today's limits in
-[docs/limits.md](https://github.com/lahma/marten-studio/blob/main/docs/limits.md).
+More in [docs/authorization.md](https://github.com/lahma/data-studio/blob/main/docs/authorization.md), the threat model
+in [docs/security.md](https://github.com/lahma/data-studio/blob/main/docs/security.md) and today's limits in
+[docs/limits.md](https://github.com/lahma/data-studio/blob/main/docs/limits.md).
 
 ## Where it fits
 
@@ -185,38 +185,38 @@ dotnet run --project samples/DataStudio.Sample.Marten
 With nothing configured, a sample starts throwaway containers, says so in a banner and seeds demo data. It never falls
 back to `localhost`. `samples/DataStudio.Sample.Kafka` runs Marten and Kafka side by side, and
 `samples/DataStudio.Sample.Postgres` the Postgres module alone, `samples/DataStudio.Sample.Wolverine` Marten and Wolverine with the Wolverine module, `samples/DataStudio.Sample.Firebird` the Firebird module, `samples/DataStudio.Sample.Sqlite` the SQLite module and `samples/DataStudio.Sample.Fisher` the Fisher module (neither of the last two needs Docker). The sign-ins, switches and seed data are in
-[docs/sample.md](https://github.com/lahma/marten-studio/blob/main/docs/sample.md).
+[docs/sample.md](https://github.com/lahma/data-studio/blob/main/docs/sample.md).
 
 ## Documentation
 
 | | |
 |---|---|
-| [Setup](https://github.com/lahma/marten-studio/blob/main/docs/setup.md) | Packages, registration, options, tenancy, hosting |
-| [Authorization and capabilities](https://github.com/lahma/marten-studio/blob/main/docs/authorization.md) | The three layers, what your policies are asked, every capability |
-| [Every screen](https://github.com/lahma/marten-studio/blob/main/docs/screens.md), [screenshots](https://github.com/lahma/marten-studio/blob/main/docs/screenshots.md) | What each page of each module shows |
-| [Postgres module](https://github.com/lahma/marten-studio/blob/main/docs/postgres.md), [health advisor](https://github.com/lahma/marten-studio/blob/main/docs/health.md), [finding codes](https://github.com/lahma/marten-studio/blob/main/docs/health/codes.md) | The database pages, the checks and their stable codes |
-| [SQLite module](https://github.com/lahma/marten-studio/blob/main/docs/sqlite.md) | Sources, capabilities, the read guard, the SQL console and its version refusal, sizes |
-| [Firebird module](https://github.com/lahma/marten-studio/blob/main/docs/firebird.md) | Sources, capabilities, what a read may do, the SQL console, activity, a local copy of a database file |
-| [Fisher module](https://github.com/lahma/marten-studio/blob/main/docs/fisher.md) | Stores and tenancy, capabilities, a read never provisions, documents, events, projections, schema |
-| [Databases from a phone or tablet](https://github.com/lahma/marten-studio/blob/main/docs/device-databases.md) | Taking a consistent copy of an app's SQLite or Fisher file, and reading it on the desktop |
-| [Kafka module](https://github.com/lahma/marten-studio/blob/main/docs/kafka.md) | Clusters, topics, search, redaction, export, live tail, limits |
-| [Wolverine module](https://github.com/lahma/marten-studio/blob/main/docs/wolverine.md) | Message stores, dead letters, replay and discard, stuck and scheduled messages, handlers |
-| [Diagnostics API](https://github.com/lahma/marten-studio/blob/main/docs/diagnostics.md) | The findings in your own code, with or without the UI |
-| [Security model](https://github.com/lahma/marten-studio/blob/main/docs/security.md), [limits](https://github.com/lahma/marten-studio/blob/main/docs/limits.md) | The threat model, and what Data Studio does not do yet |
-| [LINQ mode](https://github.com/lahma/marten-studio/blob/main/docs/linq-mode.md), [Connection page](https://github.com/lahma/marten-studio/blob/main/docs/connection.md) | Single features in depth |
-| [PostgreSQL versions](https://github.com/lahma/marten-studio/blob/main/docs/postgres-versions.md), [Aurora](https://github.com/lahma/marten-studio/blob/main/docs/aurora.md) | What is tested, and what differs on managed platforms |
-| [Stability](https://github.com/lahma/marten-studio/blob/main/docs/stability.md), [upgrading](https://github.com/lahma/marten-studio/blob/main/docs/upgrading.md), [changelog](https://github.com/lahma/marten-studio/blob/main/CHANGELOG.md) | What is promised between releases, and how to move up |
+| [Setup](https://github.com/lahma/data-studio/blob/main/docs/setup.md) | Packages, registration, options, tenancy, hosting |
+| [Authorization and capabilities](https://github.com/lahma/data-studio/blob/main/docs/authorization.md) | The three layers, what your policies are asked, every capability |
+| [Every screen](https://github.com/lahma/data-studio/blob/main/docs/screens.md), [screenshots](https://github.com/lahma/data-studio/blob/main/docs/screenshots.md) | What each page of each module shows |
+| [Postgres module](https://github.com/lahma/data-studio/blob/main/docs/postgres.md), [health advisor](https://github.com/lahma/data-studio/blob/main/docs/health.md), [finding codes](https://github.com/lahma/data-studio/blob/main/docs/health/codes.md) | The database pages, the checks and their stable codes |
+| [SQLite module](https://github.com/lahma/data-studio/blob/main/docs/sqlite.md) | Sources, capabilities, the read guard, the SQL console and its version refusal, sizes |
+| [Firebird module](https://github.com/lahma/data-studio/blob/main/docs/firebird.md) | Sources, capabilities, what a read may do, the SQL console, activity, a local copy of a database file |
+| [Fisher module](https://github.com/lahma/data-studio/blob/main/docs/fisher.md) | Stores and tenancy, capabilities, a read never provisions, documents, events, projections, schema |
+| [Databases from a phone or tablet](https://github.com/lahma/data-studio/blob/main/docs/device-databases.md) | Taking a consistent copy of an app's SQLite or Fisher file, and reading it on the desktop |
+| [Kafka module](https://github.com/lahma/data-studio/blob/main/docs/kafka.md) | Clusters, topics, search, redaction, export, live tail, limits |
+| [Wolverine module](https://github.com/lahma/data-studio/blob/main/docs/wolverine.md) | Message stores, dead letters, replay and discard, stuck and scheduled messages, handlers |
+| [Diagnostics API](https://github.com/lahma/data-studio/blob/main/docs/diagnostics.md) | The findings in your own code, with or without the UI |
+| [Security model](https://github.com/lahma/data-studio/blob/main/docs/security.md), [limits](https://github.com/lahma/data-studio/blob/main/docs/limits.md) | The threat model, and what Data Studio does not do yet |
+| [LINQ mode](https://github.com/lahma/data-studio/blob/main/docs/linq-mode.md), [Connection page](https://github.com/lahma/data-studio/blob/main/docs/connection.md) | Single features in depth |
+| [PostgreSQL versions](https://github.com/lahma/data-studio/blob/main/docs/postgres-versions.md), [Aurora](https://github.com/lahma/data-studio/blob/main/docs/aurora.md) | What is tested, and what differs on managed platforms |
+| [Stability](https://github.com/lahma/data-studio/blob/main/docs/stability.md), [upgrading](https://github.com/lahma/data-studio/blob/main/docs/upgrading.md), [changelog](https://github.com/lahma/data-studio/blob/main/CHANGELOG.md) | What is promised between releases, and how to move up |
 
 ## Contributing
 
 `.\build.ps1 Test` builds everything and runs the tests; the integration suites need Docker. The details are in
-[docs/building.md](https://github.com/lahma/marten-studio/blob/main/docs/building.md). Before opening a pull request, read
-[AGENTS.md](https://github.com/lahma/marten-studio/blob/main/AGENTS.md): it holds the rules and design decisions of this
-codebase. To report a vulnerability, see [SECURITY.md](https://github.com/lahma/marten-studio/blob/main/SECURITY.md).
+[docs/building.md](https://github.com/lahma/data-studio/blob/main/docs/building.md). Before opening a pull request, read
+[AGENTS.md](https://github.com/lahma/data-studio/blob/main/AGENTS.md): it holds the rules and design decisions of this
+codebase. To report a vulnerability, see [SECURITY.md](https://github.com/lahma/data-studio/blob/main/SECURITY.md).
 
 ## License
 
-MIT. See [LICENSE](https://github.com/lahma/marten-studio/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/lahma/data-studio/blob/main/LICENSE).
 
 Apache Kafka is a trademark of the Apache Software Foundation. Data Studio is not affiliated with or endorsed by the
 Apache Software Foundation.

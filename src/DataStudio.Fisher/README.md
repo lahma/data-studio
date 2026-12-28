@@ -4,7 +4,7 @@
 dotnet add package DataStudio.Fisher
 ```
 
-The Fisher module of [Data Studio](https://github.com/lahma/marten-studio#readme): an embeddable Blazor Server admin UI for the
+The Fisher module of [Data Studio](https://github.com/lahma/data-studio#readme): an embeddable Blazor Server admin UI for the
 [Fisher](https://github.com/JasperFx/fisher) stores an ASP.NET Core application already registers, shipped as MIT-licensed Razor Class
 Libraries. You add `AddDataStudio().AddFisher()` to your container and `MapDataStudio()` to your endpoint pipeline, and the studio runs
 inside your own application against *its own* Fisher stores: their document collections and JSON, event streams and the event feed,
@@ -22,7 +22,7 @@ host, no middleware ordering requirement, no altered authentication, no second a
 A host that adds the packages and never maps them is byte-for-byte the application it was.
 
 The long form, with every page, option and the reasons behind them, is
-[`docs/fisher.md`](https://github.com/lahma/marten-studio/blob/main/docs/fisher.md).
+[`docs/fisher.md`](https://github.com/lahma/data-studio/blob/main/docs/fisher.md).
 
 ## Install
 
@@ -72,7 +72,7 @@ app.MapDataStudio();                                            // /studio, and 
 
 Call the studio's `AddFisher` before or after your own: it reads the registrations lazily, when a page asks. A mapping that says nothing
 about authorization refuses to start, before the host binds a listener. The sample host,
-[`samples/DataStudio.Sample.Fisher`](https://github.com/lahma/marten-studio/blob/main/samples/DataStudio.Sample.Fisher/Program.cs), spells
+[`samples/DataStudio.Sample.Fisher`](https://github.com/lahma/data-studio/blob/main/samples/DataStudio.Sample.Fisher/Program.cs), spells
 every option out.
 
 ## Capabilities
@@ -109,4 +109,4 @@ back to the store policy). Set none and the shell's policy alone decides.
 
 ## License
 
-MIT. See [LICENSE](https://github.com/lahma/marten-studio/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/lahma/data-studio/blob/main/LICENSE).

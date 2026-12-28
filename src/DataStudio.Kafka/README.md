@@ -9,7 +9,7 @@ dotnet add package DataStudio.Kafka.Confluent
 dotnet add package DataStudio.Kafka.Wolverine
 ```
 
-The Kafka module of [Data Studio](https://github.com/lahma/marten-studio#readme): a Kafka section inside your own ASP.NET
+The Kafka module of [Data Studio](https://github.com/lahma/data-studio#readme): a Kafka section inside your own ASP.NET
 Core application and over its own Kafka credentials, beside the Marten or Postgres pages or alone. Find a record by key,
 header, CloudEvents attribute or value; read it with redaction applied; see the records related to it across topics; and
 jump to the Marten document it refers to and back. A read never writes: no topic is created, no offset committed and no

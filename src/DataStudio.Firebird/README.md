@@ -4,7 +4,7 @@
 dotnet add package DataStudio.Firebird
 ```
 
-The Firebird module of [Data Studio](https://github.com/lahma/marten-studio#readme): an embeddable Blazor Server admin UI for the
+The Firebird module of [Data Studio](https://github.com/lahma/data-studio#readme): an embeddable Blazor Server admin UI for the
 Firebird 3.0, 4.0 and 5.0 databases an ASP.NET Core application already registers, shipped as MIT-licensed Razor Class Libraries. You
 add `AddDataStudio().AddFirebird()` to your container and `MapDataStudio()` to your endpoint pipeline, and the studio runs inside your
 own application against *its own* databases: tables, views, procedures, functions, packages, triggers, sequences, domains and
@@ -19,7 +19,7 @@ your host, no middleware ordering requirement, no altered authentication, and no
 adds the packages and never maps them is byte-for-byte the application it was.
 
 The long form, with every option and the reasons behind them, is
-[`docs/firebird.md`](https://github.com/lahma/marten-studio/blob/main/docs/firebird.md).
+[`docs/firebird.md`](https://github.com/lahma/data-studio/blob/main/docs/firebird.md).
 
 ## Install
 
@@ -63,7 +63,7 @@ app.MapDataStudio();                                              // /studio, an
 ```
 
 A mapping that says nothing about authorization refuses to start, before the host binds a listener. The sample host,
-[`samples/DataStudio.Sample.Firebird`](https://github.com/lahma/marten-studio/blob/main/samples/DataStudio.Sample.Firebird/Program.cs),
+[`samples/DataStudio.Sample.Firebird`](https://github.com/lahma/data-studio/blob/main/samples/DataStudio.Sample.Firebird/Program.cs),
 spells every option out.
 
 ## What it browses
@@ -87,7 +87,7 @@ options.AddDatabaseFile("shop-copy", @"D:\copies\shop.fdb", @"D:\firebird\fbclie
 
 The provider's embedded mode loads the engine into your process. **The package brings none**: you do, of the file's generation and of your process's bitness, and **use a
 copy** of the file. The [guard](#the-guard) is the same.
-[How, and what can go wrong](https://github.com/lahma/marten-studio/blob/main/docs/firebird.md#a-database-file-opened-without-a-server).
+[How, and what can go wrong](https://github.com/lahma/data-studio/blob/main/docs/firebird.md#a-database-file-opened-without-a-server).
 
 ## Capabilities
 
@@ -125,7 +125,7 @@ may not ask that gets them, and the Connection page says so.
 
 > **Give the console a login that may only select**, with `FirebirdOptions.ConsoleDataSource`. The checks are the studio's; the
 > privileges of a login are the server's, and they hold whatever a statement does.
-> [How](https://github.com/lahma/marten-studio/blob/main/docs/firebird.md#the-consoles-own-login).
+> [How](https://github.com/lahma/data-studio/blob/main/docs/firebird.md#the-consoles-own-login).
 
 ## What it never does
 
@@ -167,4 +167,4 @@ checks, each with what it means and what to do. Find, in the header, searches a 
 
 ## License
 
-MIT. See [LICENSE](https://github.com/lahma/marten-studio/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/lahma/data-studio/blob/main/LICENSE).

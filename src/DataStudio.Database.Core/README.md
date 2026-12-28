@@ -1,6 +1,6 @@
 # DataStudio.Database.Core
 
-The database-neutral core under [Data Studio](https://github.com/lahma/marten-studio#readme)'s database modules: the store,
+The database-neutral core under [Data Studio](https://github.com/lahma/data-studio#readme)'s database modules: the store,
 database and tenant scope, the source seam over ADO.NET and the bounded log values. It has no ASP.NET Core and no database
 driver. A host does not reference it: `DataStudio.Postgres.Diagnostics` and the database kit (`DataStudio.Database`, which every database module brings) bring it.
 
