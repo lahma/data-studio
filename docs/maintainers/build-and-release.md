@@ -378,11 +378,12 @@ Three things about the exchange are worth not rediscovering:
 
 None of these can be done from this repository, and the first tag will fail without the first two:
 
-1. **nuget.org → Trusted Publishing → one policy, which exists already.** Policy owner `lahma`; Repository Owner `lahma`;
-   Repository `data-studio` (`marten-studio` until the repository was renamed on 2026-12-28; the policy must name the new one before the next tag, or the
-   token exchange answers 401); Workflow File `publish.yml` (**filename only** — not `release.yml`, and not the
-   `.github/workflows/` path); Environment `nuget`. The policy is not limited to one package id: the key it mints pushes
-   every id of the repository, including one that does not exist yet (confirmed by the policy owner, 2026-10-26), so the
+1. **nuget.org → Trusted Publishing → one policy, `data-studio`, which exists already.** Policy owner `lahma`; Repository Owner `lahma`;
+   Repository `data-studio`; Workflow File `publish.yml` (**filename only** — not `release.yml`, and not the
+   `.github/workflows/` path); Environment `nuget`. A policy's repository cannot be changed after it is created, so a renamed repository needs a new policy
+   before its next tag, or the token exchange answers 401: this one was created on 2026-12-28, when `marten-studio` became `data-studio`. Its scope must be
+   *Push new packages and package versions*, with a pattern that matches every id of the repository (`DataStudio*` does). The key it mints then pushes
+   each of them, including one that does not exist yet, so the
    seven 2.0 ids (`DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Marten`,
    `DataStudio.Kafka`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Wolverine`), 3.0's eighth, `DataStudio.Kafka.Confluent`, its ninth, `DataStudio.Kafka.Dekaf`, and the store kit, `DataStudio.JasperFx`, need no policy of their own; `DataStudio.Fisher` needs none when it is packed, and neither does 3.1.0's `DataStudio.Wolverine`. Before
    the tag that first pushes an id, confirm that the id is unowned on nuget.org (search with `semVerLevel=2.0.0`, or a prerelease is not found): the 2.0 ids before 2.0.0's

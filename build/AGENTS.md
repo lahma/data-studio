@@ -132,6 +132,6 @@ A release is cut by pushing a `v*.*.*` tag, which starts **two independent workf
 that commit; `CreateGitHubRelease` and `Publish` both refuse unless `GITHUB_REF_NAME` equals `v{version parsed from
 CHANGELOG.md}`. The one workflow that can mint a nuget.org key (`publish.yml`, `id-token: write`) must not also hold
 repository write. Never push a release version by hand. Run the ladder locally (`dotnet fallout Pack`, then `dotnet
-fallout Publish --skip`) before any tag. The NuGet leg, the token exchange's pitfalls and the one-time setup (the one existing
-trusted-publishing policy covers every id of the repository, the seven 2.0 ids and 3.0's `DataStudio.Kafka.Confluent`, `DataStudio.Kafka.Dekaf`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite`, the store kit `DataStudio.JasperFx`, `DataStudio.Fisher`, 3.1.0's `DataStudio.Wolverine` and 3.4.0's `DataStudio.Firebird` included; its owner confirms that, and that a new id is free on nuget.org, before the tag that first publishes it):
+fallout Publish --skip`) before any tag. The NuGet leg, the token exchange's pitfalls and the one-time setup (the one
+trusted-publishing policy, `data-studio`, must cover every id of the repository, the seven 2.0 ids and 3.0's `DataStudio.Kafka.Confluent`, `DataStudio.Kafka.Dekaf`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite`, the store kit `DataStudio.JasperFx`, `DataStudio.Fisher`, 3.1.0's `DataStudio.Wolverine` and 3.4.0's `DataStudio.Firebird` included; its owner confirms that, and that a new id is free on nuget.org, before the tag that first publishes it):
 [build-and-release.md](../docs/maintainers/build-and-release.md#release-engineering).
