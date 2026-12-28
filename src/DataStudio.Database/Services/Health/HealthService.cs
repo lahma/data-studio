@@ -468,10 +468,21 @@ internal sealed class HealthService : IHealthService
                 browserGate: null)
             .ConfigureAwait(false);
 
-        // The checks of the wanted set that could not run for a reason nobody chose (HealthCheckOutcome.Failed). A check's outcome is
-        // shown on the Health page at every gate (StatusesAsync keeps it below the gate too), so the count says nothing the page does
-        // not. A chip that read "nothing to report" while one failed would be an all-clear that is not true.
-        int failedChecks = sweep.Results.Count(x => wanted(x) && x.Outcome == HealthCheckOutcome.Failed);
+        // The checks of the wanted set that could not run for a reason nobody chose (HealthRunRule): a chip that read "nothing to
+        // report" while one could not run would be an all-clear that is not true. A failed check is counted at every gate, since its
+        // outcome is shown on the Health page at every gate (StatusesAsync keeps it below the gate too). One that ran out of time, or
+        // of the sweep's budget, is counted only for a visitor through its own gate: below it the row is "not checked" and why is
+        // withheld (HealthCheckStatus.UnavailableReason), so the count must not say it.
+        int failedChecks = 0;
+
+        foreach (HealthCheckResult result in sweep.Results.Where(wanted))
+        {
+            if (HealthRunRule.CouldNotRun(result.Outcome, result.Problem?.UnavailableReason)
+                && (result.Outcome == HealthCheckOutcome.Failed || await gate.PassesAsync(result.Check.Gate).ConfigureAwait(false)))
+            {
+                failedChecks++;
+            }
+        }
 
         // An accepted finding (issue #35) counts for neither the badge, the toast nor a banner: both read this list.
         return (sweep, [.. findings.Where(x => x.Counts(mutes.IsMuted))], withheld, failedChecks);

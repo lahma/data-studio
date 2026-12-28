@@ -26,6 +26,15 @@ policy that made it. Nothing a host writes changes, no public type or member is 
   store's own tables in the database browser, or of a schema script, was not in the log as 9203. They name the store and database that were found, as they are
   registered, and so does the question that the Fisher module's *Find by id* asks the store policy about each document's tenant. A capability that is off refuses
   before anything is looked up, and that entry still names no database.
+- **Fixed, Health in every database and store module, an all-clear while checks could not run:** when a database hangs, its checks run out of time, and the Postgres
+  Overview and the Health page still said *Nothing to report* ([#344](https://github.com/lahma/data-studio/issues/344)). The Overviews, the Health page, the Stores chip and the Connection page
+  say how many checks could not run, where they said that there is nothing to report or to change. A check that ran out of time is counted for a visitor who may see its findings.
+- **Fixed, `DataStudio.Postgres.Diagnostics`, the snapshot of a database that does not answer:** its `Outcome` is `Failed` when a check failed and `TimedOut` when they only ran
+  out of time, and each section asked for has the same one without being read ([#345](https://github.com/lahma/data-studio/issues/345)). It was `Read` with no findings as soon as one check needed
+  no answer from the server, and in an application with Marten that hid a server that refuses connections too. Code that tests for `Failed` alone misses `TimedOut`: test for
+  anything but `Read`, as [docs/diagnostics.md](docs/diagnostics.md) does. A snapshot that was read lists what it is missing with `ChecksThatCouldNotRun()`, and the Markdown
+  report has a line for it. In the snapshot a visitor downloads, a check that ran out of time is `timedOut`, no longer `unavailable`.
+  - **Public API:** `PostgresDiagnosticsSnapshot.ChecksThatCouldNotRun()`.
 - **Changed, Wolverine module, Dead letter queue and Scheduled messages:** the address keeps a time that is not a whole minute as it was given, and the box shows its
   seconds. The page cut it to the minute when it wrote the address again, which changed the range. On a message store that reports no failure groups, a page opened
   for one failure group says that the group was not applied, and no longer lists the dead letters of every group without a word.

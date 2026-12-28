@@ -110,6 +110,15 @@ internal static class SnapshotMarkdown
 
         md.Append('\n');
 
+        // A finding may be missing: "What was checked" below says why of each. A check behind a gate is Withheld, never one of these.
+        IReadOnlyList<PostgresCheck> missed = snapshot.ChecksThatCouldNotRun();
+
+        if (missed.Count > 0)
+        {
+            md.Append("- **Could not run:** ").Append(Count(missed.Count)).Append(missed.Count == 1 ? " check (" : " checks (")
+                .Append(string.Join(", ", missed.Select(static x => MarkdownText.Inline(x.Code)))).Append(")\n");
+        }
+
         if (snapshot.FindingsWithheld > 0)
         {
             md.Append("- **Not shown to you:** ").Append(Count(snapshot.FindingsWithheld)).Append(snapshot.FindingsWithheld == 1 ? " finding" : " findings").Append('\n');

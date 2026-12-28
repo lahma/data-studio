@@ -39,6 +39,12 @@ await foreach (PostgresDatabaseRef db in diagnostics.ListDatabasesAsync(ct))
         continue;
     }
 
+    // Checks that timed out or failed: findings may be missing, so an empty list below is not an all-clear.
+    if (s.ChecksThatCouldNotRun() is { Count: > 0 } missed)
+    {
+        mail.Incomplete(db, missed);
+    }
+
     foreach (PostgresFinding f in s.Findings.Where(f => f.Severity <= PostgresSeverity.Warning))
     {
         mail.Add(db, wording.For(f.Code, f.Variant) ?? f.Title, f.Subject, f.Action);
@@ -69,8 +75,8 @@ under `AddPostgresDiagnostics()`, `AddPostgres()` and `AddMarten()`.
   tenancy already holds. Listing creates nothing and builds no data source; a Marten tenancy that builds its databases
   on demand is never asked to (hard rule 14, D27). A source that cannot be listed is left out and logged.
 - **`GetSnapshotAsync(database, request)`** returns one database's `PostgresDiagnosticsSnapshot`. It **never throws** for
-  a database that is unknown, unreachable or failing: its `Outcome` says so (`NotFound`, `Failed`) with a `Reason` in
-  the studio's words. It throws only for a null argument, for cancellation, and for studio options that fail
+  a database that is unknown, unreachable or failing: its `Outcome` says so (`NotFound`, `Failed`, `TimedOut`) with a
+  `Reason` in the studio's words. It throws only for a null argument, for cancellation, and for studio options that fail
   validation. A source name is matched without regard to case; the snapshot names the database by the source's own key
   and the database's own identity.
 - **`Checks`** lists every check this studio runs, with no outcome: the code vocabulary, for your own test that you have
@@ -83,7 +89,7 @@ under `AddPostgresDiagnostics()`, `AddPostgres()` and `AddMarten()`.
 | `Outcome`, `Reason` | whether the database was read at all | always |
 | `Server` | which server answered: version, platform, instance, whether it is in recovery, when it started | always |
 | `Compute` | the compute capacity an `IPostgresCapacitySource` you register reports (Aurora Serverless v2's ACU, say) | always |
-| `Findings`, `Checks`, `FindingsMeasuredAt`, `FindingsWithheld` | the advisor's findings and every check's outcome | `Findings` (on by default) |
+| `Findings`, `Checks`, `FindingsMeasuredAt`, `FindingsWithheld` | the advisor's findings and every check's outcome; `ChecksThatCouldNotRun()` lists the checks that timed out or failed, and while it lists any, no findings is not an all-clear | `Findings` (on by default) |
 | `Storage` | the database's size, its growth per day, and its largest tables, each with its all-visible ratio | `Storage` |
 | `Indexes` | the indexes on the tables the studio judges: definition, key and `INCLUDE` columns, estimated size, scans, validity and where each comes from | `Indexes` |
 | `Statements` | the most expensive statements over the statement checks' window | `Statements` |
@@ -170,9 +176,11 @@ lists how many indexes there are, how many were never scanned or are invalid, an
 
 A section that could not be read is still there, with its own `Outcome` and `Reason`: a privilege the role lacks or a
 statement timeout is `Unavailable` or `TimedOut`, anything else `Failed` with the SQLSTATE. The rest of the snapshot is
-answered all the same. When the database cannot be reached at all - every check that reads the catalog failed to - the
-snapshot's own `Outcome` is `Failed`, and each section asked for is there as `Failed` without being read, so a database
-that is down costs one failed sweep, not one failed connection per section.
+answered all the same. When the database cannot be read at all - no statement of the sweep came back and no check that
+reads the catalog was refused a privilege, while at least one of those failed or ran out of time - the snapshot's own
+`Outcome` is `Failed` when one of them failed and `TimedOut` otherwise (a server that hangs), and each section asked for
+is there with that same outcome without being read, so a database that is down costs one sweep, not one more connection
+per section. A check that had nothing to ask the database does not make it `Read`.
 
 ### Findings and codes
 
@@ -247,7 +255,8 @@ names, other sessions' process ids and roles, and findings about one tenant. On 
   `Withheld["connectionHistory.byApplication"]` says why;
 - a finding of a check that reads other programs' statements (T02, T22, T23 - `PostgresCheck.RequiresActivity`) or names
   other sessions' blockers, applications, roles and addresses (C12, C13, C14) and a finding about one tenant are counted in
-  `FindingsWithheld` and never described, and such a check's `Outcome` is `Withheld`;
+  `FindingsWithheld` and never described, and such a check's `Outcome` is `Withheld`, however its run ended, so
+  `ChecksThatCouldNotRun()` does not list it;
 - a piece of evidence about another session keeps its label and reads
   `withheld - Activity-grade: call with IncludeActivity = true`.
 
@@ -314,7 +323,8 @@ await builder.Build().RunAsync();
 
 [`samples/DataStudio.Sample.Postgres.Worker`](../samples/DataStudio.Sample.Postgres.Worker) is this, complete: a generic host that
 references `DataStudio.Postgres.Diagnostics` alone and logs a summary of every database at start and then every `Summary:Interval`
-(24 hours by default), a line per check (`FindingsByCheck()`) with its link when `Summary:StudioBaseUrl` is set. A real host sends the text where it
+(24 hours by default), a line per check (`FindingsByCheck()`) with its link when `Summary:StudioBaseUrl` is set, and
+`INCOMPLETE` rather than `OK` for a database with checks that could not run. A real host sends the text where it
 already notifies - e-mail, a chat webhook - and keeps the loop.
 
 **What differs from the studio's registration:**
@@ -532,8 +542,10 @@ Adding a key keeps the version. Removing or renaming one, changing its type or c
 The Health page has a **Snapshot** menu - View JSON, Copy JSON, Download JSON, Copy Markdown, Download Markdown and
 Compare with an earlier snapshot - that writes the same shape for the visitor who uses it. It is **not** this API: it is
 built in the visitor's circuit from each page's own service as that visitor, so it holds exactly what their screens hold,
-masked the same way, and a section they may not see is a `withheld` entry carrying that page's own sentence. It starts no
-deeper or statement sweep the visitor did not start, and nothing is stored: the JSON is handed to the browser and dropped.
+masked the same way, and a section they may not see is a `withheld` entry carrying that page's own sentence. Its `outcome`
+is about what the visitor may see, so it is `read` whenever they are shown the report, whatever the sweep met; the rows of
+`findings.checks` say what could not run. It starts no deeper or statement sweep the visitor did not start, and nothing is
+stored: the JSON is handed to the browser and dropped.
 The file is named `{studio}-snapshot-{source}-{database}-{yyyyMMddTHHmmssZ}.json`.
 
 **The Markdown report** is the same gated view written for a ticket: a summary, the findings by severity with their

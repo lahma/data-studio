@@ -282,6 +282,174 @@ public class DiagnosticsServiceTests
         harness.Script.Runs.Should().NotContainKey("E90", "no costlier sweep is started for a database that cannot be reached");
     }
 
+    /// <summary>
+    /// #345: a database no check that reads it got an answer from was not read - <c>TimedOut</c> when they only ran out of time, as
+    /// for a hanging server, and <c>Failed</c> when one failed - and is asked nothing more. The in-process checks (K90 and K91
+    /// here, C01 in a real host) run whatever the server does, and do not make it <c>Read</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_database_that_does_not_answer_in_time_is_not_Read_and_is_asked_nothing_more(bool oneFailed)
+    {
+        await using HealthHarness harness = HealthHarness.Create();
+        harness.Script.Throws("T90", new TimeoutException("SENTINEL-TIMEOUT"));
+        harness.Script.Throws("C90", oneFailed ? new InvalidOperationException("scripted") : new TimeoutException("SENTINEL-TIMEOUT"));
+
+        PostgresDiagnosticsSnapshot snapshot = await Diagnostics(harness).GetSnapshotAsync(
+            Database(harness),
+            PostgresDiagnosticsRequest.AllSections with { IncludeActivity = true, RunDeeperChecks = true },
+            Token);
+
+        PostgresReadOutcome expected = oneFailed ? PostgresReadOutcome.Failed : PostgresReadOutcome.TimedOut;
+
+        snapshot.Outcome.Should().Be(expected, snapshot.Reason);
+        snapshot.Reason.Should().Be("No check that reads the database could: " + (oneFailed
+            ? "The check failed: InvalidOperationException. " + HealthSweeper.MessageIsLogged
+            : "The check's statement timed out; it is tried again at the next interval."));
+
+        snapshot.Checks.Single(static x => x.Code == "K90").Outcome.Should().Be(PostgresReadOutcome.Read);
+        snapshot.ChecksThatCouldNotRun().Select(static x => x.Code).Should().BeEquivalentTo(["T90", "C90"]);
+
+        foreach ((string Name, PostgresReadOutcome? Outcome, string? Reason) section in new (string, PostgresReadOutcome?, string?)[]
+        {
+            ("storage", snapshot.Storage?.Outcome, snapshot.Storage?.Reason),
+            ("indexes", snapshot.Indexes?.Outcome, snapshot.Indexes?.Reason),
+            ("statements", snapshot.Statements?.Outcome, snapshot.Statements?.Reason),
+            ("settings", snapshot.Settings?.Outcome, snapshot.Settings?.Reason),
+            ("connections", snapshot.Connections?.Outcome, snapshot.Connections?.Reason),
+            ("wal", snapshot.Wal?.Outcome, snapshot.Wal?.Reason),
+        })
+        {
+            section.Outcome.Should().Be(expected, section.Name + " carries the snapshot's own outcome");
+            section.Reason.Should().Be(PostgresDiagnosticsService.NotReachedSection, section.Name);
+        }
+
+        harness.Script.Runs.Should().NotContainKey("E90", "no costlier sweep is started for a database that was not read");
+    }
+
+    /// <summary>
+    /// The real checks, over a store that refuses every connection. Several of them end checked without asking the database
+    /// anything (no async work to look for, extended progression tracking off), which is no answer from it.
+    /// </summary>
+    [Fact]
+    public async Task A_Marten_host_whose_database_refuses_connections_is_Failed_although_some_checks_asked_it_nothing()
+    {
+        Type[] every =
+        [
+            .. DataStudio.Marten.Services.MartenDescriptor.Instance.HealthCheckAssemblies
+                .Select(static x => x.Assembly).Distinct().SelectMany(HealthCheckRegistry.Discover),
+        ];
+        await using HealthHarness harness = HealthHarness.Create(checks: every);
+
+        PostgresDiagnosticsSnapshot snapshot = await Diagnostics(harness).GetSnapshotAsync(
+            Database(harness), PostgresDiagnosticsRequest.AllSections with { IncludeActivity = true }, Token);
+
+        snapshot.Checks.Single(static x => x.Code == "D05").Outcome.Should().Be(PostgresReadOutcome.Read, "the case this is about: it reads the catalog and asked nothing");
+        snapshot.Outcome.Should().Be(PostgresReadOutcome.Failed, snapshot.Reason);
+        snapshot.Reason.Should().StartWith("No check that reads the database could: ");
+        snapshot.ChecksThatCouldNotRun().Should().NotBeEmpty();
+        snapshot.Storage!.Reason.Should().Be(PostgresDiagnosticsService.NotReachedSection);
+    }
+
+    /// <summary>
+    /// #345: what says the database was read is a statement that came back, not a check that ended checked. The scripted checks
+    /// run none, so these sweeps are made by hand.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_database_is_Read_when_a_statement_came_back_however_many_checks_ran_out_of_time(bool answered)
+    {
+        HealthSweep sweep = SweepOf(Result(HealthCheckOutcome.Checked), Missed("It timed out.", HealthUnavailableReason.TimedOut)) with
+        {
+            DatabaseAnswered = answered,
+        };
+
+        PostgresDiagnosticsService.Reached(sweep, out PostgresReadOutcome outcome, out string? reason).Should().Be(answered);
+        outcome.Should().Be(answered ? PostgresReadOutcome.Read : PostgresReadOutcome.TimedOut);
+        reason.Should().Be(answered ? null : "No check that reads the database could: It timed out.");
+    }
+
+    [Fact]
+    public void A_sweep_that_missed_nothing_is_Read_although_it_asked_the_database_nothing()
+    {
+        PostgresDiagnosticsService.Reached(SweepOf(Result(HealthCheckOutcome.Checked)), out PostgresReadOutcome outcome, out _).Should().BeTrue();
+        outcome.Should().Be(PostgresReadOutcome.Read);
+    }
+
+    [Fact]
+    public async Task A_check_that_ran_out_of_time_is_listed_only_for_a_request_that_includes_it()
+    {
+        await using HealthHarness harness = HealthHarness.Create();
+        harness.Script.Throws("C90", new TimeoutException("scripted"));
+
+        PostgresDiagnosticsSnapshot snapshot = await Diagnostics(harness).GetSnapshotAsync(
+            Database(harness), PostgresDiagnosticsRequest.FindingsOnly with { IncludeActivity = true }, Token);
+
+        snapshot.ChecksThatCouldNotRun().Select(static x => x.Code).Should().Equal("C90");
+
+        // C90 is Activity-grade: a request that does not include it is told it is withheld, not how its run ended.
+        PostgresDiagnosticsSnapshot without = await Diagnostics(harness).GetSnapshotAsync(Database(harness), PostgresDiagnosticsRequest.FindingsOnly, Token);
+
+        without.Checks.Single(static x => x.Code == "C90").Outcome.Should().Be(PostgresReadOutcome.Withheld);
+        without.ChecksThatCouldNotRun().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_database_that_refused_every_check_a_privilege_answered_and_is_Read()
+    {
+        await using HealthHarness harness = HealthHarness.Create();
+        Npgsql.PostgresException refused = new("permission denied", "ERROR", "ERROR", "42501");
+        harness.Script.Throws("T90", refused).Throws("C90", refused);
+
+        PostgresDiagnosticsSnapshot snapshot = await Diagnostics(harness).GetSnapshotAsync(
+            Database(harness), PostgresDiagnosticsRequest.FindingsOnly with { IncludeActivity = true }, Token);
+
+        snapshot.Outcome.Should().Be(PostgresReadOutcome.Read, snapshot.Reason);
+        snapshot.ChecksThatCouldNotRun().Should().BeEmpty("a refused privilege is the host's choice");
+    }
+
+    /// <summary>
+    /// The reason is that of a check that tried the database, not of the ones the sweep's budget cut off for it; and a check the host
+    /// left out with no answer from the server (no SQLSTATE) is no answer.
+    /// </summary>
+    [Fact]
+    public void The_reason_of_a_database_that_timed_out_is_that_of_a_check_that_tried_it()
+    {
+        HealthSweep sweep = SweepOf(
+            Missed("No extension.", HealthUnavailableReason.HostChoice),
+            Missed("Never started.", HealthUnavailableReason.SweepBudget),
+            Missed("Never started.", HealthUnavailableReason.SweepBudget),
+            Missed("It timed out.", HealthUnavailableReason.TimedOut));
+
+        PostgresDiagnosticsService.Reached(sweep, out PostgresReadOutcome outcome, out string? reason).Should().BeFalse();
+        outcome.Should().Be(PostgresReadOutcome.TimedOut);
+        reason.Should().Be("No check that reads the database could: It timed out.");
+    }
+
+    [Fact]
+    public void The_reason_of_a_failed_database_is_a_failed_checks_however_many_ran_out_of_time()
+    {
+        HealthSweep sweep = SweepOf(
+            Missed("It timed out.", HealthUnavailableReason.TimedOut),
+            Missed("It timed out.", HealthUnavailableReason.TimedOut),
+            Result(HealthCheckOutcome.Failed, new HealthCheckProblem("It failed.", null, null)));
+
+        PostgresDiagnosticsService.Reached(sweep, out PostgresReadOutcome outcome, out string? reason).Should().BeFalse();
+        outcome.Should().Be(PostgresReadOutcome.Failed);
+        reason.Should().Be("No check that reads the database could: It failed.");
+    }
+
+    private static HealthCheckResult Result(HealthCheckOutcome outcome, HealthCheckProblem? problem = null) =>
+        new(HealthCheckRegistry.Describe(typeof(ScriptedCatalogCheck)), outcome, [], null, problem, [], TimeSpan.Zero);
+
+    private static HealthCheckResult Missed(string reason, HealthUnavailableReason kind) =>
+        Result(HealthCheckOutcome.Unavailable, new HealthCheckProblem(reason, null, null, UnavailableReason: kind));
+
+    private static HealthSweep SweepOf(params HealthCheckResult[] results) =>
+        new("default", "db", HealthSweepKind.Regular, DateTimeOffset.UnixEpoch, TimeSpan.Zero, results);
+
     [Fact]
     public async Task A_call_is_logged_at_Debug_with_codes_and_counts_and_never_higher()
     {

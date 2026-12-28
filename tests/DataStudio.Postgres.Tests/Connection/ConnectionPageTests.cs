@@ -9,6 +9,7 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
+using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Tests.Components;
 
 using static DataStudio.Postgres.Tests.Connection.ConnectionTestFacts;
@@ -151,6 +152,61 @@ public sealed class ConnectionPageTests
 
         page.Find(".ms-conn-nothing").TextContent.Should().Be("Nothing to change among what you are shown.");
         page.Find(".ms-conn-withheld").TextContent.Should().Contain("3 findings").And.Contain("Capabilities.ViewDatabaseActivity");
+    }
+
+    private static HealthCheckStatus Status(string code, HealthCheckOutcome outcome, HealthUnavailableReason? reason = null) =>
+        new(code, code, PostgresHealthAreas.Of(HealthArea.Connections), HealthCostTier.Catalog, outcome, 0, null, null, null, "https://example.invalid", [])
+        {
+            UnavailableReason = reason,
+        };
+
+    /// <summary>
+    /// Three of the connection checks could not run: one timed out, one failed, and one failed past the visitor's gate. A check
+    /// that is not about the connection, and one the host left out, are not counted.
+    /// </summary>
+    private static HealthReport ReportWithChecksThatCouldNotRun(params HealthReportFinding[] findings) => Report(0, null, findings) with
+    {
+        Checks =
+        [
+            Status("C13", HealthCheckOutcome.Unavailable, HealthUnavailableReason.TimedOut),
+            Status("C15", HealthCheckOutcome.Failed),
+            Status("K04", HealthCheckOutcome.Failed) with { BelowGate = "needs ViewDatabaseActivity" },
+            Status("S05", HealthCheckOutcome.Unavailable, HealthUnavailableReason.HostChoice),
+            Status("T01", HealthCheckOutcome.Failed),
+            Status("C16", HealthCheckOutcome.Checked),
+        ],
+    };
+
+    [Fact]
+    public async Task With_nothing_worth_a_look_and_checks_that_could_not_run_neither_the_block_nor_the_line_says_nothing_to_change()
+    {
+        ConnectionPageView view = View(Facts("Host=db.example;SSL Mode=VerifyFull", Observed()), ReportWithChecksThatCouldNotRun());
+        await using PostgresComponentContext context = await ContextAsync(view);
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        page.Find(".ms-conn-nothing").TextContent.Trim().Should().Be("3 checks could not run.");
+        page.FindAll(".ms-conn-unchecked").Should().BeEmpty("it is said once");
+
+        IRenderedComponent<ConnectionGlanceLine> line = context.Render<ConnectionGlanceLine>(p => p.Add(static x => x.Revision, DateTimeOffset.UnixEpoch));
+
+        line.WaitForAssertion(() => Normalize(line.Find(".ms-overview-connection").TextContent).Should().EndWith("· 3 checks could not run"));
+    }
+
+    [Fact]
+    public async Task With_something_worth_a_look_the_block_adds_what_could_not_run_and_the_line_stays_as_it_is()
+    {
+        ConnectionPageView view = View(
+            Facts("Host=db.example;SSL Mode=VerifyFull", Observed()),
+            ReportWithChecksThatCouldNotRun(Finding("K08", HealthSeverity.Info, "The server ends idle sessions")));
+        await using PostgresComponentContext context = await ContextAsync(view);
+        IRenderedComponent<ConnectionPage> page = Open(context);
+
+        page.Find(".ms-conn-unchecked").TextContent.Trim().Should().Be("3 checks could not run.");
+        page.FindAll(".ms-conn-nothing").Should().BeEmpty();
+
+        IRenderedComponent<ConnectionGlanceLine> line = context.Render<ConnectionGlanceLine>(p => p.Add(static x => x.Revision, DateTimeOffset.UnixEpoch));
+
+        line.WaitForAssertion(() => Normalize(line.Find(".ms-overview-connection").TextContent).Should().EndWith("· 1 thing worth a look"));
     }
 
     [Fact]

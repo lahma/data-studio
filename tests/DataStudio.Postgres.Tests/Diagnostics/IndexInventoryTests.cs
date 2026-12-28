@@ -315,7 +315,10 @@ public class IndexInventoryTests
                 Sweep(
                     Result(Info("T01", HealthArea.Tables)),
                     Result(Info("T03", HealthArea.Tables), HealthCheckOutcome.Failed, new HealthCheckProblem("failed", null, null)),
-                    Result(Info("T04", HealthArea.Tables), HealthCheckOutcome.Failed, new HealthCheckProblem("failed", null, null))))
+                    Result(Info("T04", HealthArea.Tables), HealthCheckOutcome.Failed, new HealthCheckProblem("failed", null, null))) with
+                {
+                    DatabaseAnswered = true,
+                })
             .Section;
 
         section.Outcome.Should().Be(PostgresReadOutcome.Failed);

@@ -49,12 +49,11 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
             @* Not "nothing to report" while the advisor has findings this visitor is not shown: that would be an
                all-clear the visitor has no way to know is false. *@
             <p class="ms-muted ms-overview-health-empty">
-                @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)
-                    : FailedChecks > 0 ? string.Empty : HealthPresentation.NothingChecked(health) ? HealthPresentation.NothingCheckedTitle + "." : "Nothing to report.")
+                @HealthPresentation.EmptyGlance(health)
                 @* Never "Nothing to report." while a check could not run: the sweep is incomplete (1.2). *@
-                @if (FailedChecks > 0)
+                @if (HealthPresentation.UncheckedNote(health, TopFindings) is { } note)
                 {
-                    <span class="ms-overview-health-failed">@(HealthPresentation.Count(FailedChecks, "check") + " could not run.")</span>
+                    <span class="ms-overview-health-failed">@note</span>
                 }
                 <a href="@HealthLinks.ToPage(Scope)">See what was checked</a>
             </p>
@@ -62,6 +61,11 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
         else
         {
             <HealthFindingsList Report="health" Findings="TopFindings" Scope="Scope" SourceParameter="@MartenDescriptor.SourceQueryParameter" Route="@HealthLinks.Route" />
+
+            @if (HealthPresentation.UncheckedNote(health, TopFindings) is { } note)
+            {
+                <p class="ms-muted ms-overview-health-failed">@note</p>
+            }
 
             <p class="ms-muted">
                 <a href="@HealthLinks.ToPage(Scope)">Open the Health page</a>
@@ -126,8 +130,8 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
     /// <summary>The findings the region lists.</summary>
     private IReadOnlyList<HealthReportFinding> TopFindings => HealthPresentation.Glance(health, HealthMutes.IsMuted);
 
-    /// <summary>How many checks of the sweep behind <see cref="health" /> could not run for a reason nobody chose.</summary>
-    private int FailedChecks => health?.Checks.Count(static x => x.Outcome == HealthCheckOutcome.Failed) ?? 0;
+    /// <summary>How many checks of the sweep behind <see cref="health" /> could not run (<see cref="HealthPresentation.CouldNotRunCount" />).</summary>
+    private int UncheckedCount => HealthPresentation.CouldNotRunCount(health);
 
     private string HealthValue
     {
@@ -153,9 +157,9 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
             }
 
             // Never green while a check could not run: the sweep is incomplete, and "nothing to report" would say it is not.
-            if (FailedChecks > 0)
+            if (UncheckedCount > 0)
             {
-                return HealthPresentation.Count(FailedChecks, "check") + " could not run";
+                return HealthPresentation.CouldNotRunText(UncheckedCount);
             }
 
             // Findings this visitor is not shown are not "nothing to report": the tile says they exist, with the count
@@ -187,7 +191,7 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
             HealthSeverity? worst = health.Findings.Where(x => x.Counts(HealthMutes.IsMuted)).Select(static x => (HealthSeverity?) x.Severity).Min();
 
             // Warning whenever a check could not run and nothing worse is showing: an Info suggestion beside a failed check is not an info tile.
-            if (FailedChecks > 0 && worst is not (HealthSeverity.Critical or HealthSeverity.Warning))
+            if (UncheckedCount > 0 && worst is not (HealthSeverity.Critical or HealthSeverity.Warning))
             {
                 return "warning";
             }

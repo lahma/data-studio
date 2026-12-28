@@ -161,10 +161,19 @@ internal sealed partial class DiagnosticsSummaryService(
             int critical = groups.Sum(static x => x.Findings.Count(static f => f.Severity == PostgresSeverity.Critical));
             int warning = groups.Sum(static x => x.Findings.Count(static f => f.Severity == PostgresSeverity.Warning));
             int info = groups.Sum(static x => x.Findings.Count(static f => f.Severity == PostgresSeverity.Info));
-            string state = critical > 0 ? "CRITICAL" : warning > 0 ? "WARNING" : "OK";
+
+            // A check that timed out or failed may have had something to say, so a database with one is never "OK".
+            IReadOnlyList<PostgresCheck> missed = snapshot.ChecksThatCouldNotRun();
+            string state = critical > 0 ? "CRITICAL" : warning > 0 ? "WARNING" : missed.Count > 0 ? "INCOMPLETE" : "OK";
 
             text.Append(state).Append(" (").Append(critical).Append(" critical, ").Append(warning).Append(" warning, ")
                 .Append(info).AppendLine(" info)");
+
+            if (missed.Count > 0)
+            {
+                text.Append("  Could not run: ").Append(missed.Count).Append(missed.Count == 1 ? " check (" : " checks (")
+                    .Append(string.Join(", ", missed.Select(static x => x.Code))).AppendLine(")");
+            }
 
             if (HistoryLine(snapshot.ConnectionHistory) is { } history)
             {

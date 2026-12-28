@@ -254,7 +254,9 @@ internal static class DiagnosticsMapper
 
         return check with
         {
-            Outcome = Outcome(status.Outcome),
+            // With the row's reason, so that a check that ran out of time reads TimedOut here as from the API: what counts as
+            // "could not run" (PostgresDiagnosticsSnapshot.ChecksThatCouldNotRun). A row below the visitor's gate returned above.
+            Outcome = Outcome(status.Outcome, status.UnavailableReason),
             Reason = status.Problem ?? (status.Outcome == HealthCheckOutcome.Checked ? null : status.Note),
             SqlState = status.SqlState,
             Findings = status.FindingCount + status.AcceptedCount,

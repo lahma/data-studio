@@ -266,6 +266,8 @@ internal sealed class HealthSqlRunner : IHealthStatementLog
                             }
                         }
 
+                        connection.MarkAnswered();
+
                         if (observer is not null)
                         {
                             await observer.ObserveAsync(open.ProcessID, statement, token).ConfigureAwait(false);
@@ -393,6 +395,7 @@ internal sealed class HealthSqlRunner : IHealthStatementLog
             }
 
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            connection.MarkAnswered();
         }
         catch (Exception) when (open.State is not System.Data.ConnectionState.Open)
         {
@@ -438,6 +441,15 @@ internal sealed class HealthConnection : IAsyncDisposable
 
     /// <summary>Whether a check has needed it yet, for a test and for nothing else.</summary>
     internal bool WasOpened { get; private set; }
+
+    /// <summary>
+    /// Whether a statement run on it has been read to its end, so that the database answered. Opening does not say so: a pooled
+    /// connection opens without a round trip.
+    /// </summary>
+    internal bool Answered { get; private set; }
+
+    /// <summary>A statement has been read to its end.</summary>
+    internal void MarkAnswered() => Answered = true;
 
     /// <summary>The open connection, opening it if this is the first statement of the sweep.</summary>
     public async Task<NpgsqlConnection> OpenAsync(CancellationToken cancellationToken)

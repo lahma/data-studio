@@ -35,7 +35,7 @@
         {
             <text> · pool @pool.ToString(CultureInfo.InvariantCulture)</text>
         }
-        <text> · @(worth == 0 ? "nothing to change" : worth == 1 ? "1 thing worth a look" : worth.ToString(CultureInfo.InvariantCulture) + " things worth a look")</text>
+        <text> · @(worth == 0 ? NothingWorth(read) : worth == 1 ? "1 thing worth a look" : worth.ToString(CultureInfo.InvariantCulture) + " things worth a look")</text>
     </p>
 }
 
@@ -67,6 +67,10 @@
         !disposed && loaded == asked && State.ActiveScope == asked.Scope;
 
     private Task OnMutesChangedAsync() => InvokeAsync(StateHasChanged);
+
+    /// <summary>What the line says with nothing worth a look: never "nothing to change" while a check did not run.</summary>
+    private static string NothingWorth(ConnectionPageView read) =>
+        read.UncheckedCount > 0 ? HealthPresentation.CouldNotRunText(read.UncheckedCount) : "nothing to change";
 
     /// <summary>The things worth a look this browser has not muted.</summary>
     private int Worth(ConnectionPageView read) =>

@@ -28,7 +28,15 @@ else if (Shows)
     <section class="ms-section ms-overview-region ms-overview-health" data-ms-main="@Main">
         <h2 class="ms-section-title">Needs attention</h2>
         <HealthFindingsList Report="Report" Findings="Findings" Scope="State.ActiveScope" SourceParameter="@Descriptor.SourceQueryParameter" Route="@Route" />
+        @if (Findings.Count == 0)
+        {
+            @UncheckedLine
+        }
     </section>
+}
+else
+{
+    @UncheckedLine
 }
 
 @code {
@@ -67,6 +75,19 @@ else if (Shows)
     private string? Problem => Current ? reading.Error : null;
 
     private IReadOnlyList<HealthReportFinding> Findings => HealthPresentation.Glance(Report, Mutes.IsMuted);
+
+    // Where it lists no finding, an Overview without this line reads as if every check had run.
+    private RenderFragment UncheckedLine => __builder =>
+    {
+        int missed = HealthPresentation.CouldNotRunCount(Report);
+
+        if (missed > 0)
+        {
+            <p class="ms-muted ms-overview-region ms-health-unchecked">
+                @(HealthPresentation.CouldNotRunText(missed)). <a href="@HealthLinks.To(Descriptor.SourceQueryParameter, Route, State.ActiveScope)">See the Health page</a>
+            </p>
+        }
+    };
 
     /// <summary>Reads the report again: the Overview's Refresh.</summary>
     public Task RefreshAsync() => reading.RefreshAsync();

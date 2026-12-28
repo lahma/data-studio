@@ -166,6 +166,8 @@ internal static class ConnectionPageBuilder
             FindingsWithheld = report?.WithheldCount ?? 0,
             FindingsWithheldReason = withheldReason,
             FindingsNote = inputs.Report is { Refusal: not HealthRefusal.None } refused ? refused.Reason : inputs.ReportNote,
+            UncheckedCount = report?.Checks.Count(static x => FindingCodes.Contains(x.Code, StringComparer.Ordinal)
+                && HealthRunRule.CouldNotRun(x.Outcome, x.UnavailableReason)) ?? 0,
             Settings = rows,
             Observed = ObservedOf(facts),
             SettingsNotes = settings.Notes,

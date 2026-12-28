@@ -33,6 +33,7 @@ public class AcceptedChecksLiveTests(PostgresVersionMatrix matrix)
 
         // The check still runs, and finds what it always found.
         HealthSweep sweep = await host.SweepAsync();
+        sweep.DatabaseAnswered.Should().BeTrue("its catalog statements came back, which is what says the database was read (#345)");
         HealthFinding swept = PostureHost.Result(sweep, "K05").Findings.Should().ContainSingle().Subject;
         swept.Accepted.Should().BeTrue();
         swept.AcceptedReason.Should().Be(Reason);

@@ -67,4 +67,46 @@ public class HealthCheckStatusReasonTests
         row.UnavailableReason.Should().BeNull("what such a check did is not theirs to be told");
         HealthPresentation.CouldNotRun(row).Should().BeFalse();
     }
+
+    /// <summary>
+    /// The Stores chip and the badge read the glance (#344): a check that ran out of its own time, or of the sweep's, is counted only where the visitor
+    /// passes its gate - below it, why the row is unchecked is withheld, and the count must not say it.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task The_glance_counts_a_check_that_ran_out_of_time_only_for_a_visitor_through_its_gate(bool seesActivity, int expected)
+    {
+        await using HealthHarness harness = HealthHarness.Create(studio: options =>
+        {
+            if (seesActivity)
+            {
+                options.Capabilities = MartenCapabilities.All();
+            }
+        });
+
+        // T90 (the database-wide gate, which this visitor passes) is stopped by the sweep's budget, so C90 (the activity gate) is never started.
+        harness.Script.Gather["T90"] = async (_, token) =>
+        {
+            harness.Clock.Advance(TimeSpan.FromMinutes(1));
+            await Task.Delay(Timeout.Infinite, token);
+            return new ScriptedFacts("T90", [], null);
+        };
+
+        HealthGlance? glance = await harness.Health.CheckAsync(harness.Scope, Token);
+
+        glance.Should().NotBeNull();
+        glance!.FailedChecks.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task The_glance_counts_a_failed_check_below_the_visitors_gate_as_well()
+    {
+        await using HealthHarness harness = HealthHarness.Create();
+        harness.Script.Throws("C90", new InvalidOperationException("scripted"));
+
+        HealthGlance? glance = await harness.Health.CheckAsync(harness.Scope, Token);
+
+        glance!.FailedChecks.Should().Be(1, "a check's outcome is shown at every gate");
+    }
 }

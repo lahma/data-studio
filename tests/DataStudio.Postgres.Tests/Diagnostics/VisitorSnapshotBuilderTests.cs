@@ -184,6 +184,41 @@ public class VisitorSnapshotBuilderTests
         c04.GetProperty("variants").GetArrayLength().Should().Be(0, "the registry's variants, which C04 has none of");
     }
 
+    /// <summary>
+    /// Issue #345: a check that ran out of time reads <c>timedOut</c> in the download as from the API, so the report names it
+    /// among those that could not run. A row past the visitor's gate is <c>withheld</c>, and is never named there.
+    /// </summary>
+    [Fact]
+    public void A_check_that_ran_out_of_time_is_named_as_one_that_could_not_run_and_never_one_past_the_visitors_gate()
+    {
+        static HealthCheckStatus Row(string code, HealthCheckOutcome outcome, HealthUnavailableReason? reason = null) =>
+            new(code, code, HealthArea.Connections.AsInfo(), HealthCostTier.Catalog, outcome, 0, null, null, null, "docs", [])
+            {
+                UnavailableReason = reason,
+            };
+
+        HealthReport report = Report() with
+        {
+            Checks =
+            [
+                // The report gives no reason for a row past the gate, whatever the check did.
+                Row("C04", HealthCheckOutcome.Unavailable) with { BelowGate = ActivitySentence, FindingsWithheld = true },
+                Row("C05", HealthCheckOutcome.Unavailable, HealthUnavailableReason.TimedOut),
+                Row("C06", HealthCheckOutcome.Unavailable, HealthUnavailableReason.SweepBudget),
+                Row("C07", HealthCheckOutcome.Unavailable, HealthUnavailableReason.HostChoice),
+                Row("C08", HealthCheckOutcome.Failed),
+                Row("C09", HealthCheckOutcome.Failed) with { BelowGate = ActivitySentence, FindingsWithheld = true },
+            ],
+        };
+
+        PostgresDiagnosticsSnapshot snapshot = VisitorSnapshotBuilder.Compose(
+            new PostgresDatabaseRef("tenants", "acme"), report, Storage(), Statements(true), Server(), Summary(), Details(true), Wal(), Registry, "p", At);
+
+        snapshot.ChecksThatCouldNotRun().Select(static x => x.Code).Should().Equal("C05", "C06", "C08");
+        snapshot.Checks.Where(static x => x.Code is "C04" or "C09").Should().OnlyContain(static x => x.Outcome == PostgresReadOutcome.Withheld);
+        SnapshotMarkdown.Write(snapshot).Should().Contain("\n- **Could not run:** 3 checks (C05, C06, C08)\n");
+    }
+
     [Fact]
     public void A_visitor_through_every_gate_gets_the_names_and_the_texts_the_pages_show()
     {

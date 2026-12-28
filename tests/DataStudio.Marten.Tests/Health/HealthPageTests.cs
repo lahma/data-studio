@@ -397,6 +397,146 @@ public class HealthPageTests
         page.WaitForAssertion(() => page.StatLinkTone("Health").Should().Be(expected));
     }
 
+    private static HealthCheckStatus CheckedCheck() => FailedCheck() with { Code = "K01", Outcome = HealthCheckOutcome.Checked, Problem = null };
+
+    private static HealthCheckStatus FailedCheckPastTheGate() => FailedCheck() with { BelowGate = "needs ViewDatabaseActivity" };
+
+    /// <summary>
+    /// #344: a failed check's outcome is shown at every gate, so a visitor short of its gate is counted it too, as the glance does:
+    /// no tile or section gives them an all-clear.
+    /// </summary>
+    [Fact]
+    public async Task The_overview_counts_a_failed_check_past_the_visitors_gate()
+    {
+        await using StudioComponentContext context = await ReadyAsync(static x => x.StoreInfo.WithStore());
+        context.Health.Report = context.Health.Report with { Checks = [CheckedCheck(), FailedCheckPastTheGate()] };
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("1 check could not run"));
+        page.StatLinkTone("Health").Should().Be("warning");
+        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("1 check could not run.").And.NotContain("Nothing to report");
+    }
+
+    /// <summary>It is counted, and still not named: the line that names rows by code leaves it out.</summary>
+    [Fact]
+    public async Task The_page_gives_no_all_clear_for_a_failed_check_past_the_visitors_gate_and_does_not_name_it()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+        context.Health.Report = context.Health.Report with { Checks = [CheckedCheck(), FailedCheckPastTheGate()] };
+
+        var page = context.Render<HealthPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-health-empty .ms-empty-title").TextContent.Should().Be("Not everything could be checked"));
+        page.FindAll(".ms-health-checks-failed").Should().BeEmpty();
+        page.TextOfAll(".ms-page-head .ms-fact-line .ms-fact-label").Should().Equal("checked");
+    }
+
+    private static HealthCheckStatus TimedOutCheck(string code = "D03") =>
+        FailedCheck() with { Code = code, Outcome = HealthCheckOutcome.Unavailable, UnavailableReason = HealthUnavailableReason.TimedOut };
+
+    /// <summary>#344: a check that ran out of time is one that could not run, on the tile and in the section, as a failed one is.</summary>
+    [Theory]
+    [InlineData("TimedOut")]
+    [InlineData("SweepBudget")]
+    public async Task The_overview_counts_a_check_that_ran_out_of_time(string kind)
+    {
+        HealthUnavailableReason reason = Enum.Parse<HealthUnavailableReason>(kind);
+        await using StudioComponentContext context = await ReadyAsync(static x => x.StoreInfo.WithStore());
+        context.Health.Report = context.Health.Report with { Checks = [CheckedCheck(), TimedOutCheck() with { UnavailableReason = reason }] };
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("1 check could not run"));
+        page.StatLinkTone("Health").Should().Be("warning");
+        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("1 check could not run.").And.NotContain("Nothing to report");
+    }
+
+    [Fact]
+    public async Task An_overview_where_every_check_ran_out_of_time_counts_them()
+    {
+        await using StudioComponentContext context = await ReadyAsync(static x => x.StoreInfo.WithStore());
+        context.Health.Report = context.Health.Report with { Checks = [TimedOutCheck(), TimedOutCheck("D04")] };
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("2 checks could not run"));
+        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("2 checks could not run.").And.NotContain("Nothing could be checked");
+    }
+
+    [Theory]
+    [InlineData("Info", "1 check could not run.")]
+    [InlineData("Warning", null)]
+    public async Task The_overview_section_that_lists_no_warning_says_what_could_not_run_beside_what_it_lists(string severity, string? expected)
+    {
+        HealthSeverity listed = Enum.Parse<HealthSeverity>(severity);
+        await using StudioComponentContext context = await ReadyAsync(static x => x.StoreInfo.WithStore());
+        context.Health.WithFindings(FakeHealthService.Finding("K02", listed, "A finding"));
+        context.Health.Report = context.Health.Report with { Checks = [CheckedCheck(), TimedOutCheck()] };
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-overview-health-list li").Should().ContainSingle());
+        page.FindAll(".ms-overview-health-failed").Select(static x => x.TextContent.Trim()).Should().Equal(expected is null ? [] : [expected]);
+    }
+
+    /// <summary>#344: the Health page's empty state is no all-clear while a check could not run.</summary>
+    [Fact]
+    public async Task The_page_with_no_finding_and_a_check_that_could_not_run_gives_no_all_clear()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+        context.Health.Report = context.Health.Report with { Checks = [CheckedCheck(), TimedOutCheck()] };
+
+        var page = context.Render<HealthPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-health-empty .ms-empty-title").TextContent.Should().Be("Not everything could be checked"));
+        page.Find(".ms-health-empty .ms-empty-description").TextContent.Should()
+            .Be("The checks that ran found nothing that needs your attention, and 1 could not run, so this is not an all-clear. The list below says why.");
+        page.Find(".ms-health-checks-failed").TextContent.Should().Contain("1 check could not run: D03");
+        page.TextOfAll(".ms-page-head .ms-fact-line .ms-fact-label").Should().Equal(["checked"], "a header that said \"0 findings\" would be the all-clear");
+    }
+
+    [Fact]
+    public async Task The_page_with_every_finding_muted_and_a_check_that_could_not_run_gives_no_all_clear()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+        context.Health.WithFindings(FakeHealthService.Finding("K01", HealthSeverity.Warning, "AutoCreate in Production"));
+        context.Health.Report = context.Health.Report with { Checks = [CheckedCheck(), TimedOutCheck()] };
+
+        var page = context.Render<HealthPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-health-area .ms-finding-row").Should().ContainSingle());
+
+        await page.Find(".ms-health-mute").ClickAsync();
+
+        page.WaitForAssertion(() => page.Find(".ms-health-empty .ms-empty-title").TextContent.Should().Be("Not everything could be checked"));
+        page.Find(".ms-health-empty .ms-empty-description").TextContent.Should().Be("Every finding the advisor has is muted in this browser.");
+        page.TextOfAll(".ms-page-head .ms-fact-line .ms-fact-label").Should().NotContain("findings");
+    }
+
+    [Fact]
+    public async Task The_page_with_withheld_findings_keeps_its_words_when_a_check_could_not_run()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+        context.Health.Report = context.Health.Report with { Checks = [CheckedCheck(), TimedOutCheck()], WithheldCount = 2, WithheldReason = "needs a policy" };
+
+        var page = context.Render<HealthPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-health-empty .ms-empty-title").TextContent.Should().Be("Nothing to show you"));
+        page.Find(".ms-health-empty .ms-empty-description").TextContent.Should().StartWith("No finding you may see needs your attention here");
+    }
+
+    [Fact]
+    public async Task An_overview_with_withheld_findings_and_a_check_that_could_not_run_says_both()
+    {
+        await using StudioComponentContext context = await ReadyAsync(static x => x.StoreInfo.WithStore());
+        context.Health.Report = context.Health.Report with { Checks = [CheckedCheck(), TimedOutCheck()], WithheldCount = 2, WithheldReason = "needs a policy" };
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.Find(".ms-overview-health-empty").TextContent.Should()
+            .Contain("2 findings not shown to you: needs a policy.").And.Contain("1 check could not run."));
+    }
+
     [Fact]
     public async Task An_overview_with_nothing_to_report_says_so_and_links_to_what_was_checked()
     {

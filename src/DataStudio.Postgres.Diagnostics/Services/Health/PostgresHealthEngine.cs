@@ -156,6 +156,8 @@ internal sealed class PostgresHealthEngine : IHealthEngine
 
         public HealthCheckContextBase CreateContext() => Context();
 
+        public bool DatabaseAnswered => connection.Answered;
+
         /// <summary>
         /// Aurora's wait profile and this database's commit latency (issue #8 A4, W5-AUR): no check judges them, so a regular sweep
         /// of an Aurora database reads them itself, once its gatherers have run - through this sweep's memo, so the platform read

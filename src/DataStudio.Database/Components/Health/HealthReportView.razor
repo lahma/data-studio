@@ -34,7 +34,8 @@
                               Href="@(first is null ? null : HealthLinks.ToFinding(Descriptor.SourceQueryParameter, Route, State.ActiveScope, first))"
                               OnClick="@(() => first is null ? Task.CompletedTask : ShowFindingAsync(first.Anchor))" />
                     }
-                    @if (VisibleFindings.Count == 0 && !NothingChecked)
+                    @* "0 findings" reads as an all-clear, so it is said only where every check that should have run did. *@
+                    @if (VisibleFindings.Count == 0 && !NothingChecked && HealthPresentation.CouldNotRunCount(report) == 0)
                     {
                         <Fact Value="0" Label="findings" />
                     }
@@ -1197,22 +1198,24 @@
     private bool NothingChecked => report is { } shown && HealthPresentation.NothingChecked(shown);
 
     /// <summary>
-    /// The empty state's title. Withheld and muted findings exist, so they are said before what did not run; with neither, a report none of whose checks
-    /// ran is no all-clear.
+    /// The empty state's title. Withheld findings exist, so they are said before what did not run; without them, a report none of whose checks ran and one
+    /// with checks that could not run are no all-clear.
     /// </summary>
     private string EmptyTitle(HealthReport shown) => shown.WithheldCount > 0 ? "Nothing to show you"
         : MutedFindings.Count == 0 && NothingChecked ? HealthPresentation.NothingCheckedTitle
+        : HealthPresentation.CouldNotRunCount(shown) > 0 ? HealthPresentation.IncompleteTitle
         : "Nothing to report";
 
-    /// <summary>What the empty state says: muted, withheld, both, nothing checked, or genuinely nothing.</summary>
+    /// <summary>What the empty state says: muted, withheld, both, nothing checked, not everything checked, or genuinely nothing.</summary>
     private string EmptyDescription(HealthReport shown) => (shown.WithheldCount > 0, MutedFindings.Count > 0) switch
     {
         (true, true) => "Every finding you may see is muted in this browser, and the findings counted above are not shown to you.",
         (true, false) => "No finding you may see needs your attention here, and the findings counted above are not shown to you. "
             + "The list below says what was checked.",
         (false, true) => "Every finding the advisor has is muted in this browser.",
-        _ => NothingChecked
-            ? HealthPresentation.NothingCheckedText(shown)
+        _ when NothingChecked => HealthPresentation.NothingCheckedText(shown),
+        _ => HealthPresentation.CouldNotRunCount(shown) is var missed and > 0
+            ? HealthPresentation.IncompleteText(missed)
             : "No check found anything worth your attention in this database. The list below says what was checked.",
     };
 

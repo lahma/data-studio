@@ -78,20 +78,68 @@ internal static class HealthPresentation
     public static string AcceptedReasonText(string? reason) => string.IsNullOrWhiteSpace(reason) ? string.Empty : ": " + reason;
 
     /// <summary>
-    /// Whether a check that could not run leaves the page's findings possibly short: it failed, or it ran out of time (a statement timeout, a lock
-    /// wait, its own budget) or of the sweep's. What the host chose (no extension, a missing privilege) and the studio's own pool share are not
-    /// this: they are stable states the status table lists, and a row the visitor is short of the gate of is not theirs to be told about.
+    /// Whether a check's status row is one that could not run (<see cref="HealthRunRule.CouldNotRun" />). A row the visitor is short of the gate of
+    /// is never one: it is not theirs to be told about.
     /// </summary>
     /// <param name="check">The check's status row.</param>
     public static bool CouldNotRun(HealthCheckStatus check)
     {
         ArgumentNullException.ThrowIfNull(check);
 
-        return check.BelowGate is null
-            && (check.Outcome == HealthCheckOutcome.Failed
-                || (check.Outcome == HealthCheckOutcome.Unavailable
-                    && check.UnavailableReason is HealthUnavailableReason.TimedOut or HealthUnavailableReason.SweepBudget));
+        return check.BelowGate is null && HealthRunRule.CouldNotRun(check.Outcome, check.UnavailableReason);
     }
+
+    /// <summary>
+    /// How many checks of a report could not run, as the glance counts them (<see cref="HealthRunRule.CouldNotRun" />, with no gate condition of its
+    /// own): a failed row at every gate, since its outcome is shown there, and one that ran out of time only through its gate, since
+    /// <see cref="HealthCheckStatus.UnavailableReason" /> is set only there. So no surface gives an all-clear that the glance would not; unlike
+    /// <see cref="CouldNotRun" />, which chooses the rows that may be named. Zero for no report.
+    /// </summary>
+    /// <param name="report">The report, or <see langword="null" />.</param>
+    public static int CouldNotRunCount(HealthReport? report) =>
+        report?.Checks.Count(static x => HealthRunRule.CouldNotRun(x.Outcome, x.UnavailableReason)) ?? 0;
+
+    /// <summary>"3 checks could not run", as an Overview's tile says it; its Health section ends it with a full stop.</summary>
+    /// <param name="count">How many.</param>
+    public static string CouldNotRunText(int count) => Count(count, "check") + " could not run";
+
+    /// <summary>
+    /// What an Overview's Health section says where it lists no finding, before <see cref="UncheckedNote" />: the withheld findings, otherwise that
+    /// nothing could be checked or that there is nothing to report - and nothing of its own while the note has checks that could not run to count.
+    /// </summary>
+    /// <param name="report">The report.</param>
+    public static string EmptyGlance(HealthReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        return report.WithheldCount > 0 ? Withheld(report.WithheldCount, report.WithheldReason)
+            : CouldNotRunCount(report) > 0 ? string.Empty
+            : NothingChecked(report) ? NothingCheckedTitle + "."
+            : "Nothing to report.";
+    }
+
+    /// <summary>
+    /// "3 checks could not run.", what an Overview's Health section adds while checks could not run and it lists no Critical or Warning finding:
+    /// without it, the section would read as if everything had been checked. <see langword="null" /> otherwise.
+    /// </summary>
+    /// <param name="report">The report.</param>
+    /// <param name="listed">The findings the section lists (<see cref="Glance" />).</param>
+    public static string? UncheckedNote(HealthReport report, IReadOnlyList<HealthReportFinding> listed)
+    {
+        ArgumentNullException.ThrowIfNull(listed);
+
+        int count = CouldNotRunCount(report);
+        return count == 0 || listed.Any(static x => x.Severity != HealthSeverity.Info) ? null : CouldNotRunText(count) + ".";
+    }
+
+    /// <summary>The title of the Health page's empty state when no finding is shown and some checks ran, but not all: no all-clear.</summary>
+    public const string IncompleteTitle = "Not everything could be checked";
+
+    /// <summary>The text under <see cref="IncompleteTitle" />.</summary>
+    /// <param name="count">How many checks could not run.</param>
+    public static string IncompleteText(int count) =>
+        "The checks that ran found nothing that needs your attention, and " + count.ToString(CultureInfo.InvariantCulture)
+        + " could not run, so this is not an all-clear. The list below says why.";
 
     /// <summary>The title of a report's empty state when no check ran, and what an Overview says of one in place of an all-clear.</summary>
     public const string NothingCheckedTitle = "Nothing could be checked";

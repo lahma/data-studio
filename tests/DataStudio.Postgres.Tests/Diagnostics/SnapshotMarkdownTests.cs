@@ -35,6 +35,30 @@ public partial class SnapshotMarkdownTests
     }
 
     [Fact]
+    public void The_summary_names_the_checks_that_could_not_run_and_has_no_such_line_when_every_one_did()
+    {
+        static PostgresCheck Check(string code, PostgresReadOutcome outcome) => new() { Code = code, Title = code, Outcome = outcome };
+
+        PostgresDiagnosticsSnapshot incomplete = DiagnosticsJsonTests.Full() with
+        {
+            Checks =
+            [
+                Check("T01", PostgresReadOutcome.TimedOut),
+                Check("T02", PostgresReadOutcome.Read),
+                Check("T03", PostgresReadOutcome.Failed),
+                Check("T04", PostgresReadOutcome.Unavailable),
+                Check("T05", PostgresReadOutcome.Withheld),
+            ],
+        };
+
+        SnapshotMarkdown.Write(incomplete).Should().Contain("\n- **Could not run:** 2 checks (T01, T03)\n");
+        SnapshotMarkdown.Write(incomplete with { Checks = [Check("T01", PostgresReadOutcome.TimedOut)] })
+            .Should().Contain("\n- **Could not run:** 1 check (T01)\n");
+        SnapshotMarkdown.Write(incomplete with { Checks = [Check("T02", PostgresReadOutcome.Read)] })
+            .Should().NotContain("Could not run");
+    }
+
+    [Fact]
     public void A_section_the_visitor_may_not_see_is_only_a_sentence_under_withheld_from_you()
     {
         PostgresDiagnosticsSnapshot snapshot = DiagnosticsJsonTests.Full() with

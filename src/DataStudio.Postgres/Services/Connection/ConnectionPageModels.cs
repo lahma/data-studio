@@ -214,6 +214,12 @@ internal sealed record ConnectionPageView
     /// <summary>Why the findings could not be read at all, when they could not.</summary>
     public string? FindingsNote { get; init; }
 
+    /// <summary>
+    /// How many of the checks about how the application connects could not run, so that a finding may be missing: counted as
+    /// <see cref="HealthPresentation.CouldNotRunCount" /> counts them. Zero where the report was not read.
+    /// </summary>
+    public int UncheckedCount { get; init; }
+
     /// <summary>The settings table, grouped by Npgsql's categories.</summary>
     public IReadOnlyList<ConnectionSettingView> Settings { get; init; } = [];
 

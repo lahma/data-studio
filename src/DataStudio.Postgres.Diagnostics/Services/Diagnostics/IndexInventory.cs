@@ -66,8 +66,9 @@ internal static class IndexInventory
     /// <summary>The section a snapshot of an unreached database says in place of reading anything.</summary>
     /// <param name="reason">The sentence.</param>
     /// <param name="measuredAt">The moment.</param>
-    public static PostgresIndexesSection Unreached(string reason, DateTimeOffset measuredAt) =>
-        new() { Outcome = PostgresReadOutcome.Failed, Reason = reason, MeasuredAt = measuredAt };
+    /// <param name="outcome">The snapshot's outcome: <c>Failed</c> or <c>TimedOut</c>.</param>
+    public static PostgresIndexesSection Unreached(string reason, DateTimeOffset measuredAt, PostgresReadOutcome outcome) =>
+        new() { Outcome = outcome, Reason = reason, MeasuredAt = measuredAt };
 
     /// <summary>
     /// The section of a regular sweep: built from the index read, the judged set and the table read's statistics reset that the
@@ -91,9 +92,9 @@ internal static class IndexInventory
         ArgumentNullException.ThrowIfNull(sweep);
 
         // A database the sweep could not reach has no index read to show, and says so in the studio's one sentence for it.
-        if (!PostgresDiagnosticsService.Reached(sweep, out string? unreachable))
+        if (!PostgresDiagnosticsService.Reached(sweep, out PostgresReadOutcome outcome, out string? unreachable))
         {
-            return new IndexInventoryResult(Unreached(unreachable ?? PostgresDiagnosticsService.NotReachedSection, sweep.MeasuredAt), 0);
+            return new IndexInventoryResult(Unreached(unreachable ?? PostgresDiagnosticsService.NotReachedSection, sweep.MeasuredAt, outcome), 0);
         }
 
         if (sweep.TryShared<HealthIndexRead>(HealthTables.IndexesKey, out HealthIndexRead? read) && sweep.TryShared<IStudioTableSet>(HealthTables.SetKey, out IStudioTableSet? set))

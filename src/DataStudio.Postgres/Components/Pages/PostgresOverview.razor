@@ -164,14 +164,23 @@
             else if (TopFindings.Count == 0)
             {
                 <p class="ms-muted ms-overview-health-empty">
-                    @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)
-                        : HealthPresentation.NothingChecked(health) ? HealthPresentation.NothingCheckedTitle + "." : "Nothing to report.")
+                    @HealthPresentation.EmptyGlance(health)
+                    @* Never "Nothing to report." while a check could not run: the sweep is incomplete. *@
+                    @if (HealthPresentation.UncheckedNote(health, TopFindings) is { } note)
+                    {
+                        <span class="ms-overview-health-failed">@note</span>
+                    }
                     <a href="@HealthLinks.ToPage(Descriptor.SourceQueryParameter, State.ActiveScope)">See what was checked</a>
                 </p>
             }
             else
             {
                 <HealthFindingsList Report="health" Findings="TopFindings" Scope="State.ActiveScope" SourceParameter="@Descriptor.SourceQueryParameter" Route="@HealthLinks.Route" />
+
+                @if (HealthPresentation.UncheckedNote(health, TopFindings) is { } note)
+                {
+                    <p class="ms-muted ms-overview-health-failed">@note</p>
+                }
             }
         </section>
 
@@ -401,6 +410,12 @@
                 return HealthPresentation.Count(warning, "warning");
             }
 
+            // Never "nothing to report" while a check could not run: the sweep is incomplete.
+            if (HealthPresentation.CouldNotRunCount(health) is var missed and > 0)
+            {
+                return HealthPresentation.CouldNotRunText(missed);
+            }
+
             if (unmuted.Count == 0 && health.WithheldCount > 0)
             {
                 return HealthPresentation.Count(health.WithheldCount, "finding") + " not shown";
@@ -433,6 +448,13 @@
             }
 
             HealthSeverity? worst = health.Findings.Where(x => x.Counts(HealthMutes.IsMuted)).Select(static x => (HealthSeverity?) x.Severity).Min();
+
+            // A check that could not run is a warning unless something worse is showing, a suggestion beside it included.
+            if (HealthPresentation.CouldNotRunCount(health) > 0 && worst is not (HealthSeverity.Critical or HealthSeverity.Warning))
+            {
+                return "warning";
+            }
+
             return worst is null && health.WithheldCount > 0 ? "info" : HealthPresentation.TileColor(worst);
         }
     }

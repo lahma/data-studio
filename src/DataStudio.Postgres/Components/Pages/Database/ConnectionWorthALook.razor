@@ -44,8 +44,10 @@
 
         @if (shown.Count == 0)
         {
+            @* Never "nothing to change" while a check that could say otherwise did not run. *@
             <p class="ms-conn-nothing">
-                @(view.FindingsWithheld > 0 ? "Nothing to change among what you are shown." : "Nothing to change.")
+                @(view.UncheckedCount > 0 ? HealthPresentation.CouldNotRunText(view.UncheckedCount) + "."
+                    : view.FindingsWithheld > 0 ? "Nothing to change among what you are shown." : "Nothing to change.")
             </p>
         }
 
@@ -57,6 +59,11 @@
         @if (view.FindingsNote is { Length: > 0 } note)
         {
             <p class="ms-muted ms-conn-note">@note</p>
+        }
+
+        @if (shown.Count > 0 && view.UncheckedCount > 0)
+        {
+            <p class="ms-muted ms-conn-note ms-conn-unchecked">@(HealthPresentation.CouldNotRunText(view.UncheckedCount)).</p>
         }
 
         @if (view.FindingsWithheld > 0)

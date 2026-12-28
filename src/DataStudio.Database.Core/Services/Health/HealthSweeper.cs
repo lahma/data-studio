@@ -176,6 +176,13 @@ internal sealed record HealthSweep(
 {
     private static readonly IReadOnlyDictionary<string, object> NoShared = new Dictionary<string, object>();
 
+    /// <summary>
+    /// Whether a statement of this sweep was read to its end on the database (<see cref="IHealthEngineSweep.DatabaseAnswered" />).
+    /// A check can end <see cref="HealthCheckOutcome.Checked" /> without having asked the database anything, so the outcomes
+    /// alone do not say it was reached. <see langword="false" /> where the module does not record it.
+    /// </summary>
+    public bool DatabaseAnswered { get; init; }
+
     /// <summary>Every finding of every check.</summary>
     public IEnumerable<HealthFinding> Findings => Results.SelectMany(static x => x.Findings);
 
@@ -431,6 +438,7 @@ internal sealed class HealthSweeper
         {
             Shared = kind is HealthSweepKind.Regular or HealthSweepKind.Statements ? memo.Completed() : new Dictionary<string, object>(),
             Engine = kind == HealthSweepKind.Regular ? before.Result : null,
+            DatabaseAnswered = module.DatabaseAnswered,
         };
 
         // Numbers of the module's own, each series by whoever wrote it first.

@@ -48,7 +48,8 @@ namespace DataStudio.Postgres.Services.Diagnostics;
 /// </para>
 /// <para>
 /// <b>Failure is a value.</b> An unknown source or database is <see cref="PostgresReadOutcome.NotFound" />; one that cannot be
-/// opened, or whose every catalog check failed, is <see cref="PostgresReadOutcome.Failed" />, with the studio's sentence; a
+/// opened is <see cref="PostgresReadOutcome.Failed" />, and one that answered no statement of the sweep is that or
+/// <see cref="PostgresReadOutcome.TimedOut" /> (<see cref="Reached" />), with the studio's sentence; a
 /// section that fails is that section's outcome. Only a null argument, cancellation of the caller's own wait and options that
 /// fail validation are thrown.
 /// </para>
@@ -261,11 +262,11 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
             : null;
         PostgresComputeCapacity? compute = await ComputeAsync(regular, resolved, facts, cancellationToken).ConfigureAwait(false);
 
-        bool reached = Reached(regular, out string? unreachable);
+        bool reached = Reached(regular, out PostgresReadOutcome outcome, out string? unreachable);
 
         snapshot = snapshot with
         {
-            Outcome = reached ? PostgresReadOutcome.Read : PostgresReadOutcome.Failed,
+            Outcome = outcome,
             Reason = unreachable,
             Server = server,
             Compute = compute,
@@ -325,8 +326,8 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
 
         if (!reached)
         {
-            // Every check that reads the catalog already failed to connect: each section asked for says so, without a second
-            // failed connection per section and without a 9251 Warning per section for what the sweep has already logged.
+            // The database answered the sweep nothing: each section asked for says so, without a second failed (or hanging)
+            // connection per section and without a 9251 Warning per section for what the sweep has already logged.
             return Unreached(snapshot, request, timeProvider.GetUtcNow());
         }
 
@@ -405,8 +406,9 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
     internal const string NotReachedSection = "Not read: the studio could not reach this database (the snapshot's Reason says why).";
 
     /// <summary>
-    /// A snapshot of a database the regular sweep could not reach: every section asked for is there, <see cref="PostgresReadOutcome.Failed" />
-    /// with <see cref="NotReachedSection" />, and nothing is read for it; the Activity-grade ones the request did not include are
+    /// A snapshot of a database the regular sweep could not read: every section asked for is there, with the snapshot's own outcome
+    /// (<see cref="PostgresReadOutcome.Failed" /> or <see cref="PostgresReadOutcome.TimedOut" />) and
+    /// <see cref="NotReachedSection" />, and nothing is read for it; the Activity-grade ones the request did not include are
     /// named in <see cref="PostgresDiagnosticsSnapshot.Withheld" /> as on any other call.
     /// </summary>
     internal static PostgresDiagnosticsSnapshot Unreached(PostgresDiagnosticsSnapshot snapshot, PostgresDiagnosticsRequest request, DateTimeOffset now)
@@ -432,56 +434,79 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
             withheld[ConnectionHistoryWithheldKey] = HostGate.WithheldSection;
         }
 
+        PostgresReadOutcome outcome = snapshot.Outcome;
+
         return snapshot with
         {
             Storage = request.Storage
-                ? new PostgresStorageSection { Outcome = PostgresReadOutcome.Failed, Reason = NotReachedSection, MeasuredAt = now }
+                ? new PostgresStorageSection { Outcome = outcome, Reason = NotReachedSection, MeasuredAt = now }
                 : null,
-            Indexes = request.Indexes ? IndexInventory.Unreached(NotReachedSection, now) : null,
+            Indexes = request.Indexes ? IndexInventory.Unreached(NotReachedSection, now, outcome) : null,
             Statements = request.Statements && request.IncludeActivity
-                ? new PostgresStatementsSection { Outcome = PostgresReadOutcome.Failed, Reason = NotReachedSection, MeasuredAt = now }
+                ? new PostgresStatementsSection { Outcome = outcome, Reason = NotReachedSection, MeasuredAt = now }
                 : null,
             Settings = request.Settings
-                ? new PostgresSettingsSection { Outcome = PostgresReadOutcome.Failed, Reason = NotReachedSection, MeasuredAt = now }
+                ? new PostgresSettingsSection { Outcome = outcome, Reason = NotReachedSection, MeasuredAt = now }
                 : null,
             Connections = request.Connections
-                ? new PostgresConnectionsSection { Outcome = PostgresReadOutcome.Failed, Reason = NotReachedSection, MeasuredAt = now }
+                ? new PostgresConnectionsSection { Outcome = outcome, Reason = NotReachedSection, MeasuredAt = now }
                 : null,
             Wal = request.Wal
-                ? new PostgresWalSection { Outcome = PostgresReadOutcome.Failed, Reason = NotReachedSection, MeasuredAt = now }
+                ? new PostgresWalSection { Outcome = outcome, Reason = NotReachedSection, MeasuredAt = now }
                 : null,
             Withheld = withheld,
         };
     }
 
     /// <summary>
-    /// Whether the regular sweep reached the database at all: not when every check that reads the catalog failed - a database
-    /// that refuses connections, a data source the host disposed - which is the snapshot's <c>Failed</c>, with the checks'
-    /// own rows beside it.
+    /// Whether the regular sweep read the database at all. The database answered when a statement of the sweep was read to its end
+    /// (<see cref="HealthSweep.DatabaseAnswered" />; a check can end checked without having asked it anything), or when a check
+    /// that reads the catalog was refused what it asked for (the host's choice, with a SQLSTATE: a refused privilege is an
+    /// answer). When it did not answer and at least one such check could not run (<see cref="HealthRunRule" />) - a database that
+    /// refuses connections or hangs, a data source the host disposed - it was not read: <see cref="PostgresReadOutcome.Failed" />
+    /// when one of those failed, otherwise <see cref="PostgresReadOutcome.TimedOut" />, with the checks' own rows beside it.
     /// </summary>
-    internal static bool Reached(HealthSweep sweep, out string? reason)
+    /// <param name="sweep">The regular sweep.</param>
+    /// <param name="outcome">The snapshot's outcome.</param>
+    /// <param name="reason">Why the database was not read, or <see langword="null" />.</param>
+    internal static bool Reached(HealthSweep sweep, out PostgresReadOutcome outcome, out string? reason)
     {
         ArgumentNullException.ThrowIfNull(sweep);
 
         // A check that stood down (not applicable here: no connection history, Aurora's storage layer) never tried the database.
         HealthCheckResult[] catalog = [.. sweep.Results.Where(static x => x.Check.Tier == HealthCostTier.Catalog && x.Outcome != HealthCheckOutcome.NotApplicable)];
 
-        if (catalog.Length > 0 && catalog.All(static x => x.Outcome == HealthCheckOutcome.Failed))
-        {
-            string? first = catalog
-                .Select(static x => x.Problem?.Reason)
-                .Where(static x => x is not null)
-                .GroupBy(static x => x, StringComparer.Ordinal)
-                .OrderByDescending(static x => x.Count())
-                .Select(static x => x.Key)
-                .FirstOrDefault();
+        bool answered = sweep.DatabaseAnswered
+            || catalog.Any(static x => x is { Outcome: HealthCheckOutcome.Unavailable, Problem: { UnavailableReason: HealthUnavailableReason.HostChoice, SqlState: not null } });
 
-            reason = "No check that reads the database could: " + (first ?? "every one failed.");
-            return false;
+        HealthCheckResult[] missed = [.. catalog.Where(static x => HealthRunRule.CouldNotRun(x.Outcome, x.Problem?.UnavailableReason))];
+
+        if (answered || missed.Length == 0)
+        {
+            outcome = PostgresReadOutcome.Read;
+            reason = null;
+            return true;
         }
 
-        reason = null;
-        return true;
+        outcome = missed.Any(static x => x.Outcome == HealthCheckOutcome.Failed) ? PostgresReadOutcome.Failed : PostgresReadOutcome.TimedOut;
+
+        // The reason is one the outcome goes by: a failed check's when one failed, however many ran out of time beside it. Among
+        // those, a check the sweep's budget cut off says only that others used it up, so one that tried the database says why.
+        HealthCheckResult[] said = outcome == PostgresReadOutcome.Failed
+            ? [.. missed.Where(static x => x.Outcome == HealthCheckOutcome.Failed)]
+            : [.. missed.Where(static x => x.Problem?.UnavailableReason != HealthUnavailableReason.SweepBudget)];
+
+        string? first = (said.Length > 0 ? said : missed)
+            .Select(static x => x.Problem?.Reason)
+            .Where(static x => x is not null)
+            .GroupBy(static x => x, StringComparer.Ordinal)
+            .OrderByDescending(static x => x.Count())
+            .Select(static x => x.Key)
+            .FirstOrDefault();
+
+        reason = "No check that reads the database could: "
+            + (first ?? (outcome == PostgresReadOutcome.Failed ? "every one failed." : "every one ran out of time."));
+        return false;
     }
 
     /// <summary>

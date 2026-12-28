@@ -58,6 +58,13 @@ internal interface IHealthEngineSweep : IAsyncDisposable
     HealthCheckContextBase CreateContext();
 
     /// <summary>
+    /// Whether a statement the sweep ran has been read to its end - the database answered. Opening a connection does not count,
+    /// since a pooled one opens without asking the server anything, and neither does a statement that failed.
+    /// <see langword="false" /> for a module that does not record it.
+    /// </summary>
+    bool DatabaseAnswered => false;
+
+    /// <summary>
     /// What the module samples of its own once every gatherer of a regular sweep has run and its budget has not: numbers no check
     /// judges. Never throws but for <paramref name="cancellationToken" />.
     /// </summary>

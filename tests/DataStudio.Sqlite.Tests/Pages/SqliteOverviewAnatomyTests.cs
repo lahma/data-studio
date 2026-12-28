@@ -24,27 +24,29 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
 
     /// <param name="sqliteVersion">What the health engine takes the library's version to be: by default one with no listed problem, so that what these tests see does not move with the bundle.</param>
     /// <param name="file">The database the host registers; the sample one by default.</param>
-    private async Task<SqliteComponentContext> ContextAsync(string sqliteVersion = "3.99.0", string? file = null) =>
+    /// <param name="shown">What the page is given instead of the report that was read.</param>
+    private async Task<SqliteComponentContext> ContextAsync(string sqliteVersion = "3.99.0", string? file = null, Func<HealthReport, HealthReport>? shown = null) =>
         await new SqliteComponentContext(
             options =>
             {
                 options.Capabilities = new SqliteCapabilities { BrowseDatabase = true };
                 options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(file ?? database.Path)));
             },
-            services => AddHealth(services, sqliteVersion)).ReadyAsync();
+            services => AddHealth(services, sqliteVersion, shown: shown)).ReadyAsync();
 
     /// <summary>The kit's health over a library of the version given, whatever the bundle is, with <see cref="glanceRead" /> told of a report.</summary>
     /// <param name="services">The host's services.</param>
     /// <param name="sqliteVersion">What the engine takes the library's version to be.</param>
     /// <param name="source">The source whose report it is told of; any source's by default.</param>
-    private void AddHealth(IServiceCollection services, string sqliteVersion = "3.99.0", string? source = null)
+    /// <param name="shown">What the page is given instead of the report that was read.</param>
+    private void AddHealth(IServiceCollection services, string sqliteVersion = "3.99.0", string? source = null, Func<HealthReport, HealthReport>? shown = null)
     {
         services.AddSingleton<IHealthEngine>(provider => new SqliteHealthEngine(
             provider.GetRequiredService<SqliteHealthRegistry>(),
             provider.GetRequiredService<IHealthSettings>(),
             null,
             _ => sqliteVersion));
-        services.AddScoped<IHealthService>(provider => new ObservedHealth(ActivatorUtilities.CreateInstance<HealthService>(provider), glanceRead, source));
+        services.AddScoped<IHealthService>(provider => new ObservedHealth(ActivatorUtilities.CreateInstance<HealthService>(provider), glanceRead, source, shown));
     }
 
     /// <summary>Waits until the Overview's glance at Health has its report and has drawn what it draws of it: until then, nothing to see says nothing.</summary>
@@ -106,8 +108,71 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
 
         (await SweepAsync(context)).Findings.Should().BeEmpty("or this test is about a page that has something to say");
         page.FindAll("section.ms-overview-health").Should().BeEmpty();
+        page.FindAll(".ms-health-unchecked").Should().BeEmpty("every check ran");
         page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-sqlite-overview-database");
     }
+
+    /// <summary>#344: nothing found is no all-clear where checks could not run, so the page says so in one line, which is not its main content.</summary>
+    /// <param name="index">Whether the file has an index and no statistics: a suggestion, which the Overview does not list.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task With_nothing_to_list_the_page_says_how_many_checks_could_not_run(bool index)
+    {
+        using TempFolder folder = new();
+        string file = index ? QuietFile(folder, "CREATE INDEX ix_a_name ON a (name)") : QuietFile(folder);
+
+        await using SqliteComponentContext context = await ContextAsync(file: file, shown: static report => report with { Checks = SomeMissed(report) });
+
+        IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
+        page.WaitForAssertion(() => page.FindAll("p.ms-health-unchecked").Should().ContainSingle(), Wait);
+
+        page.Find("p.ms-health-unchecked").TextContent.Trim().Should().StartWith("3 checks could not run.");
+        page.Find("p.ms-health-unchecked a").GetAttribute("href").Should().StartWith("sqlite/health");
+        page.FindAll("section.ms-overview-health").Should().BeEmpty();
+        page.FindAll("[data-ms-main]").Should().ContainSingle().Which.ClassList.Should().Contain("ms-sqlite-overview-database");
+    }
+
+    /// <summary>The section that only says findings are withheld lists none, so it says what could not run too.</summary>
+    [Fact]
+    public async Task Where_the_findings_are_all_withheld_the_section_says_what_could_not_run()
+    {
+        using TempFolder folder = new();
+
+        await using SqliteComponentContext context = await ContextAsync(
+            file: QuietFile(folder),
+            shown: static report => report with { Checks = SomeMissed(report), WithheldCount = 2, WithheldReason = "needs a policy" });
+
+        IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
+        page.WaitForAssertion(() => page.FindAll("section.ms-overview-health").Should().ContainSingle(), Wait);
+
+        page.FindAll("p.ms-health-unchecked").Should().ContainSingle();
+        page.Find("section.ms-overview-health p.ms-health-unchecked").TextContent.Trim().Should().StartWith("3 checks could not run.");
+    }
+
+    /// <summary>A list of findings is no all-clear, and the Health page it links to says what could not run.</summary>
+    [Fact]
+    public async Task Beside_the_findings_it_lists_the_page_adds_no_line()
+    {
+        await using SqliteComponentContext context = await ContextAsync("3.45.0", shown: static report => report with { Checks = SomeMissed(report) });
+
+        IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
+        page.WaitForAssertion(() => page.FindAll(".ms-overview-health-list li").Should().NotBeEmpty(), Wait);
+
+        page.FindAll(".ms-health-unchecked").Should().BeEmpty();
+    }
+
+    /// <summary>The report's checks, all of them run but three: one failed, one timed out and one failed below the visitor's gate.</summary>
+    private static IReadOnlyList<HealthCheckStatus> SomeMissed(HealthReport report) =>
+    [
+        .. report.Checks.Select(static (check, i) => (check with { Outcome = HealthCheckOutcome.Checked, UnavailableReason = null, BelowGate = null }) switch
+        {
+            var ran when i == 0 => ran with { Outcome = HealthCheckOutcome.Failed },
+            var ran when i == 1 => ran with { Outcome = HealthCheckOutcome.Unavailable, UnavailableReason = HealthUnavailableReason.TimedOut },
+            var ran when i == 2 => ran with { Outcome = HealthCheckOutcome.Failed, BelowGate = "needs a policy" },
+            var ran => ran,
+        }),
+    ];
 
     /// <summary>A suggestion is not something that needs attention: it waits on the Health page.</summary>
     [Fact]
@@ -271,7 +336,7 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
     }
 
     /// <summary>The kit's service, which says when a report has been read: of <paramref name="source" />, or of any when it is <see langword="null" />.</summary>
-    private sealed class ObservedHealth(IHealthService inner, TaskCompletionSource read, string? source) : IHealthService
+    private sealed class ObservedHealth(IHealthService inner, TaskCompletionSource read, string? source, Func<HealthReport, HealthReport>? shown) : IHealthService
     {
         public async Task<HealthReport> GetReportAsync(StudioScope scope, HealthReportRequest request, CancellationToken cancellationToken = default)
         {
@@ -282,7 +347,7 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
                 read.TrySetResult();
             }
 
-            return report;
+            return shown is null ? report : shown(report);
         }
 
         public Task<HealthGlance?> GlanceAsync(StudioScope scope, CancellationToken cancellationToken = default) => inner.GlanceAsync(scope, cancellationToken);

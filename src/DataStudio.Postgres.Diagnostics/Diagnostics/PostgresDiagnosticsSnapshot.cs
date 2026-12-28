@@ -25,8 +25,11 @@ public sealed record PostgresDiagnosticsSnapshot
     public PostgresDatabaseRef Database { get; init; } = null!;
 
     /// <summary>
-    /// Whether the database was reached: <see cref="PostgresReadOutcome.Read" />, <see cref="PostgresReadOutcome.NotFound" />
-    /// or <see cref="PostgresReadOutcome.Failed" />.
+    /// Whether the database was read: <see cref="PostgresReadOutcome.Read" />, <see cref="PostgresReadOutcome.NotFound" />,
+    /// <see cref="PostgresReadOutcome.Failed" /> or <see cref="PostgresReadOutcome.TimedOut" />. The last two include a database
+    /// that answered no statement while checks that read it could not run: <c>TimedOut</c> when they ran out of time and
+    /// none failed, a hanging server say. <c>Read</c> does not say that every check ran: <see cref="ChecksThatCouldNotRun" />
+    /// does.
     /// </summary>
     public PostgresReadOutcome Outcome { get; init; }
 
@@ -108,4 +111,24 @@ public sealed record PostgresDiagnosticsSnapshot
     /// </remarks>
     /// <returns>The groups, in that order.</returns>
     public IReadOnlyList<PostgresFindingGroup> FindingsByCheck() => FindingGroups.Of(this);
+
+    /// <summary>
+    /// The checks that could not run for a reason nobody chose, so that findings may be missing: the entries of
+    /// <see cref="Checks" /> that ran out of time (<see cref="PostgresReadOutcome.TimedOut" />) or failed
+    /// (<see cref="PostgresReadOutcome.Failed" />, and an outcome this release does not know, which is treated as one), in
+    /// their order. A check the server, the platform, the host or the request left out is not one. While this is not empty, no
+    /// findings is not an all-clear.
+    /// </summary>
+    /// <remarks>
+    /// A method, not a property, as <see cref="FindingsByCheck" /> is: the snapshot's JSON and shape stay as they were.
+    /// An Activity-grade check the request did not include is <see cref="PostgresReadOutcome.Withheld" /> however its run
+    /// ended, so it is not listed: ask with <see cref="PostgresDiagnosticsRequest.IncludeActivity" /> to hear of one.
+    /// </remarks>
+    /// <returns>The checks, in the order of <see cref="Checks" />.</returns>
+    public IReadOnlyList<PostgresCheck> ChecksThatCouldNotRun() =>
+    [
+        .. Checks.Where(static x => x.Outcome is { } outcome
+            && outcome is not (PostgresReadOutcome.Read or PostgresReadOutcome.NotApplicable or PostgresReadOutcome.Unavailable
+                or PostgresReadOutcome.Withheld or PostgresReadOutcome.NotFound)),
+    ];
 }

@@ -2,8 +2,10 @@ using Bunit;
 
 using DataStudio.Database.Components.Pages;
 using DataStudio.Database.Services.Database;
+using DataStudio.Marten.Tests.Health;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Postgres.Services.Connection;
+using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -192,6 +194,89 @@ public class PostgresOverviewAnatomyTests
         page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("could not check"));
         Tile(page, "Health").ClassList.Should().Contain("ms-stat-tile-warning");
     }
+
+    /// <summary>
+    /// #344: with the server gone, the check that reads this process's own pool still runs, so "nothing was checked" is never true - and no
+    /// part of the Overview may give an all-clear while the others could not run.
+    /// </summary>
+    [Theory]
+    [InlineData("TimedOut")]
+    [InlineData("SweepBudget")]
+    [InlineData("Failed")]
+    public async Task A_health_report_with_checks_that_could_not_run_is_no_all_clear(string kind)
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.Health.Report = context.Health.Report with { Checks = [Ran("C01"), Missed("T01", kind), Missed("T02", kind)] };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("2 checks could not run"));
+        Tile(page, "Health").TextContent.Should().NotContain("nothing to report");
+        Tile(page, "Health").ClassList.Should().Contain("ms-stat-tile-warning");
+        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("2 checks could not run.").And.Contain("See what was checked")
+            .And.NotContain("Nothing to report").And.NotContain("Nothing could be checked");
+    }
+
+    [Theory]
+    [InlineData("Info", "1 check could not run", "1 check could not run.")]
+    [InlineData("Warning", "1 warning", null)]
+    public async Task A_health_section_that_lists_no_warning_says_what_could_not_run(string severity, string tile, string? line)
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.Health.WithFindings(FakeHealthService.Finding("T01", Enum.Parse<HealthSeverity>(severity), "A finding", HealthArea.Tables));
+        context.Health.Report = context.Health.Report with { Checks = [Ran("C01"), Missed("T02", "TimedOut")] };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-overview-health-list li").Should().ContainSingle());
+        Tile(page, "Health").TextContent.Should().Contain(tile);
+        Tile(page, "Health").ClassList.Should().Contain("ms-stat-tile-warning");
+        page.FindAll(".ms-overview-health-failed").Select(static x => x.TextContent.Trim()).Should().Equal(line is null ? [] : [line]);
+    }
+
+    [Fact]
+    public async Task Withheld_findings_and_checks_that_could_not_run_are_both_said()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.Health.Report = context.Health.Report with { Checks = [Ran("C01"), Missed("T01", "TimedOut")], WithheldCount = 2, WithheldReason = "needs a policy" };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("1 check could not run"));
+        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("2 findings not shown to you: needs a policy.").And.Contain("1 check could not run.");
+    }
+
+    [Fact]
+    public async Task A_failed_check_past_the_visitors_gate_is_counted_on_the_tile_and_in_the_section()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.Health.Report = context.Health.Report with { Checks = [Ran("C01"), Missed("T01", "Failed") with { BelowGate = "needs ViewDatabaseActivity" }] };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("1 check could not run"));
+        Tile(page, "Health").ClassList.Should().Contain("ms-stat-tile-warning");
+        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("1 check could not run.").And.NotContain("Nothing to report");
+    }
+
+    [Fact]
+    public async Task A_report_no_check_of_which_ran_for_the_hosts_own_choice_still_says_that_nothing_could_be_checked()
+    {
+        await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
+        context.Health.Report = context.Health.Report with { Checks = [Ran("T01") with { Outcome = HealthCheckOutcome.Unavailable, UnavailableReason = HealthUnavailableReason.HostChoice }] };
+
+        var page = context.Render<StudioHome>();
+
+        page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("nothing checked"));
+        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("Nothing could be checked.");
+    }
+
+    private static HealthCheckStatus Ran(string code) =>
+        new(code, "t", PostgresHealthAreas.Of(HealthArea.Tables), HealthCostTier.Catalog, HealthCheckOutcome.Checked, 0, null, null, null, "https://example.invalid", []);
+
+    private static HealthCheckStatus Missed(string code, string kind) => kind == "Failed"
+        ? Ran(code) with { Outcome = HealthCheckOutcome.Failed }
+        : Ran(code) with { Outcome = HealthCheckOutcome.Unavailable, UnavailableReason = Enum.Parse<HealthUnavailableReason>(kind) };
 
     /// <summary>
     /// #210: the Server section's "Database" row is what Database › Connection's header strip says the connection reaches - read

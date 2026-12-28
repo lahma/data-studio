@@ -107,6 +107,49 @@ public class WorkerSummaryTextTests
             .Contain("  Connection history: Unavailable - no sample yet");
     }
 
+    /// <summary>#345: a check that timed out or failed may have had something to say, so no summary of such a database says OK.</summary>
+    [Fact]
+    public async Task A_database_with_checks_that_could_not_run_is_incomplete_and_says_which()
+    {
+        PostgresDiagnosticsSnapshot snapshot = new()
+        {
+            Database = new PostgresDatabaseRef("default", "app"),
+            Checks =
+            [
+                new PostgresCheck { Code = "T01", Outcome = PostgresReadOutcome.Read },
+                new PostgresCheck { Code = "T03", Outcome = PostgresReadOutcome.TimedOut },
+                new PostgresCheck { Code = "T07", Outcome = PostgresReadOutcome.Failed },
+                new PostgresCheck { Code = "T09", Outcome = PostgresReadOutcome.Unavailable },
+                new PostgresCheck { Code = "C03", Outcome = PostgresReadOutcome.Withheld },
+            ],
+            Findings = [Finding("T01", "public.a", PostgresSeverity.Info, "A suggestion")],
+        };
+
+        string text = await DiagnosticsSummaryService.BuildAsync(new Source(snapshot), null, TestContext.Current.CancellationToken);
+
+        text.ReplaceLineEndings("\n").Should().Be(
+            "Postgres diagnostics summary\n"
+            + "\n"
+            + "default / app: INCOMPLETE (0 critical, 0 warning, 1 info)\n"
+            + "  Could not run: 2 checks (T03, T07)\n"
+            + "  Info  A suggestion: public.a\n");
+    }
+
+    [Fact]
+    public async Task A_warning_outranks_incomplete_and_the_line_of_what_could_not_run_stays()
+    {
+        PostgresDiagnosticsSnapshot snapshot = new()
+        {
+            Database = new PostgresDatabaseRef("default", "app"),
+            Checks = [new PostgresCheck { Code = "T03", Outcome = PostgresReadOutcome.TimedOut }],
+            Findings = [Finding("T01", "public.a", PostgresSeverity.Warning, "Something")],
+        };
+
+        string text = await DiagnosticsSummaryService.BuildAsync(new Source(snapshot), null, TestContext.Current.CancellationToken);
+
+        text.Should().Contain("default / app: WARNING (").And.Contain("  Could not run: 1 check (T03)");
+    }
+
     private sealed class Source(PostgresDiagnosticsSnapshot snapshot) : IPostgresDiagnostics
     {
         public IReadOnlyList<PostgresCheck> Checks => [];
