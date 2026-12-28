@@ -372,6 +372,36 @@ public class IndexAdvisorLiveTests(HypopgServer server) : IClassFixture<HypopgSe
                 studio?.Invoke(options);
             });
 
+    /// <summary>A lock on <c>public.orders</c>, and the session that holds it or waits for it.</summary>
+    private sealed record OrdersLock(string Mode, bool Granted, int ProcessId, string? BackendType, string? ApplicationName, string? State);
+
+    /// <summary>
+    /// Every other session's lock on <c>public.orders</c>. An autovacuum worker that comes for the rows <see cref="SeedAsync" />
+    /// inserted takes one too, so a test asks about the client sessions'; the rest are here for the message of a failure.
+    /// </summary>
+    private async Task<IReadOnlyList<OrdersLock>> LocksOnOrdersAsync(string database)
+    {
+        await using NpgsqlConnection admin = await server.OpenSuperuserAsync(database, Token);
+        await using NpgsqlCommand command = new(
+            "select l.mode, l.granted, l.pid, a.backend_type, a.application_name, a.state from pg_catalog.pg_locks l "
+            + "left join pg_catalog.pg_stat_activity a on a.pid = l.pid "
+            + "where l.relation = 'public.orders'::pg_catalog.regclass and l.pid <> pg_catalog.pg_backend_pid() "
+            + "and l.database = (select d.oid from pg_catalog.pg_database d where d.datname = pg_catalog.current_database())",
+            admin);
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
+        List<OrdersLock> locks = [];
+
+        while (await reader.ReadAsync(Token))
+        {
+            locks.Add(new OrdersLock(
+                reader.GetString(0), reader.GetBoolean(1), reader.GetInt32(2), Text(reader, 3), Text(reader, 4), Text(reader, 5)));
+        }
+
+        return locks;
+
+        static string? Text(NpgsqlDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetString(column);
+    }
+
     private static IEnumerable<string> Words(IndexAdviceView view) =>
         view.NotTried.Concat(view.Skipped).Concat(view.ComparedColumns)
             .Concat(view.Recommended.Concat(view.NotUsed).SelectMany(static x => new[] { x.Index.Caption, x.Remedy ?? string.Empty, x.FoldedNote ?? string.Empty }))
@@ -404,13 +434,8 @@ public class IndexAdvisorLiveTests(HypopgServer server) : IClassFixture<HypopgSe
         recorder.Cleanups.Should().OnlyContain(static x => x == HypotheticalIndexCleanup.Reset);
         recorder.Cleanups.Should().NotBeEmpty();
 
-        await using (NpgsqlConnection admin = await server.OpenSuperuserAsync(database, Token))
-        {
-            await using NpgsqlCommand locks = new(
-                "select count(*) from pg_catalog.pg_locks l join pg_catalog.pg_class c on c.oid = l.relation "
-                + "where c.relname = 'orders' and l.pid <> pg_catalog.pg_backend_pid()", admin);
-            ((long) (await locks.ExecuteScalarAsync(Token))!).Should().Be(0, "no transaction of the advisor is left holding a lock");
-        }
+        (await LocksOnOrdersAsync(database)).Should().NotContain(
+            static x => x.BackendType == "client backend", "no transaction of the advisor is left holding a lock");
 
         await using NpgsqlConnection next = await host.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync(Token);
         next.ProcessID.Should().Be(recorder.ProcessIds[^1]);
