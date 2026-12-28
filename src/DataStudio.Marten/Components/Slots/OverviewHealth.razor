@@ -62,11 +62,6 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
         {
             <HealthFindingsList Report="health" Findings="TopFindings" Scope="Scope" SourceParameter="@MartenDescriptor.SourceQueryParameter" Route="@HealthLinks.Route" />
 
-            @if (HealthPresentation.UncheckedNote(health, TopFindings) is { } note)
-            {
-                <p class="ms-muted ms-overview-health-failed">@note</p>
-            }
-
             <p class="ms-muted">
                 <a href="@HealthLinks.ToPage(Scope)">Open the Health page</a>
             </p>

@@ -108,6 +108,13 @@ internal abstract class ScriptedCheck : HealthCheck<ScriptedFacts>
             ? await gather(context, cancellationToken)
             : new ScriptedFacts(code, [], null);
 
+        // A scripted check of another tier than InProcess stands for one that read the database, so one that got through its
+        // gather has had a statement come back: it runs none of its own.
+        if (HealthCheckRegistry.Describe(GetType()).Tier != HealthCostTier.InProcess)
+        {
+            context.Sql.MarkAnswered();
+        }
+
         return facts with { Judge = script.Judge.GetValueOrDefault(code) };
     }
 

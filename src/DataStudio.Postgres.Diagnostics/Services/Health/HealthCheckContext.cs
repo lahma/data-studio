@@ -266,7 +266,7 @@ internal sealed class HealthSqlRunner : IHealthStatementLog
                             }
                         }
 
-                        connection.MarkAnswered();
+                        MarkAnswered();
 
                         if (observer is not null)
                         {
@@ -395,7 +395,7 @@ internal sealed class HealthSqlRunner : IHealthStatementLog
             }
 
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            connection.MarkAnswered();
+            MarkAnswered();
         }
         catch (Exception) when (open.State is not System.Data.ConnectionState.Open)
         {
@@ -403,6 +403,9 @@ internal sealed class HealthSqlRunner : IHealthStatementLog
             throw;
         }
     }
+
+    /// <summary>Records that a statement came back from the database (<see cref="HealthConnection.Answered" />).</summary>
+    internal void MarkAnswered() => connection.MarkAnswered();
 
     /// <summary>Adds statements a shared read ran for somebody else to this check's "Show SQL".</summary>
     public void Attribute(IEnumerable<HealthStatement> shared)

@@ -1,4 +1,5 @@
-src/DataStudio.Database/Components/Health/HealthFindingsList.razor: 2
+src/DataStudio.Database/Components/Health/HealthAttention.razor: 1
+src/DataStudio.Database/Components/Health/HealthFindingsList.razor: 3
 src/DataStudio.Database/Components/Health/HealthReportView.razor: 11
 src/DataStudio.Database/Components/Layout/FindBox.razor: 7
 src/DataStudio.Database/Components/Pages/Database/DatabaseAccessNotice.razor: 11
@@ -143,4 +144,4 @@ src/DataStudio/Components/Layout/PreferencesMenu.razor: 2
 src/DataStudio/Components/Pages/Activity.razor: 1
 src/DataStudio/Components/Shared/LineDisclosure.razor: 1
 src/DataStudio/Components/StudioRoutes.razor: 1
-total: 690
+total: 692

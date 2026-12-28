@@ -330,7 +330,7 @@ public class DiagnosticsServiceTests
 
     /// <summary>
     /// The real checks, over a store that refuses every connection. Several of them end checked without asking the database
-    /// anything (no async work to look for, extended progression tracking off), which is no answer from it.
+    /// anything (E08 among them: the store registers no DCB tag types), which is no answer from it.
     /// </summary>
     [Fact]
     public async Task A_Marten_host_whose_database_refuses_connections_is_Failed_although_some_checks_asked_it_nothing()
@@ -345,37 +345,50 @@ public class DiagnosticsServiceTests
         PostgresDiagnosticsSnapshot snapshot = await Diagnostics(harness).GetSnapshotAsync(
             Database(harness), PostgresDiagnosticsRequest.AllSections with { IncludeActivity = true }, Token);
 
-        snapshot.Checks.Single(static x => x.Code == "D05").Outcome.Should().Be(PostgresReadOutcome.Read, "the case this is about: it reads the catalog and asked nothing");
+        snapshot.Checks.Single(static x => x.Code == "E08").Outcome.Should().Be(PostgresReadOutcome.Read, "the case this is about: it reads the catalog and asked nothing");
         snapshot.Outcome.Should().Be(PostgresReadOutcome.Failed, snapshot.Reason);
         snapshot.Reason.Should().StartWith("No check that reads the database could: ");
         snapshot.ChecksThatCouldNotRun().Should().NotBeEmpty();
         snapshot.Storage!.Reason.Should().Be(PostgresDiagnosticsService.NotReachedSection);
     }
 
-    /// <summary>
-    /// #345: what says the database was read is a statement that came back, not a check that ended checked. The scripted checks
-    /// run none, so these sweeps are made by hand.
-    /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_database_is_Read_when_a_statement_came_back_however_many_checks_ran_out_of_time(bool answered)
+    /// <summary>#345: one check that read the database says it was read, however many others ran out of time.</summary>
+    [Fact]
+    public async Task A_database_one_catalog_check_read_is_Read_although_another_ran_out_of_time()
     {
-        HealthSweep sweep = SweepOf(Result(HealthCheckOutcome.Checked), Missed("It timed out.", HealthUnavailableReason.TimedOut)) with
-        {
-            DatabaseAnswered = answered,
-        };
+        await using HealthHarness harness = HealthHarness.Create();
+        harness.Script.Throws("C90", new TimeoutException("scripted"));
 
-        PostgresDiagnosticsService.Reached(sweep, out PostgresReadOutcome outcome, out string? reason).Should().Be(answered);
-        outcome.Should().Be(answered ? PostgresReadOutcome.Read : PostgresReadOutcome.TimedOut);
-        reason.Should().Be(answered ? null : "No check that reads the database could: It timed out.");
+        PostgresDiagnosticsSnapshot snapshot = await Diagnostics(harness).GetSnapshotAsync(
+            Database(harness), PostgresDiagnosticsRequest.FindingsOnly with { IncludeActivity = true }, Token);
+
+        snapshot.Outcome.Should().Be(PostgresReadOutcome.Read, snapshot.Reason);
+        snapshot.ChecksThatCouldNotRun().Select(static x => x.Code).Should().Equal("C90");
+    }
+
+    /// <summary>
+    /// #345: what says the database was read is a statement that came back, not a check that ended checked. A scripted catalog
+    /// check that ends checked stands for one whose statement did, so this sweep is made by hand.
+    /// </summary>
+    [Fact]
+    public void A_check_that_ended_checked_without_a_statement_is_no_answer_from_the_database()
+    {
+        HealthSweep sweep = SweepOf(Result(HealthCheckOutcome.Checked), Missed("It timed out.", HealthUnavailableReason.TimedOut));
+
+        PostgresDiagnosticsService.Reached(sweep, out PostgresReadOutcome outcome, out string? reason).Should().BeFalse();
+        outcome.Should().Be(PostgresReadOutcome.TimedOut);
+        reason.Should().Be("No check that reads the database could: It timed out.");
     }
 
     [Fact]
-    public void A_sweep_that_missed_nothing_is_Read_although_it_asked_the_database_nothing()
+    public async Task A_sweep_that_missed_nothing_is_Read_although_it_asked_the_database_nothing()
     {
-        PostgresDiagnosticsService.Reached(SweepOf(Result(HealthCheckOutcome.Checked)), out PostgresReadOutcome outcome, out _).Should().BeTrue();
-        outcome.Should().Be(PostgresReadOutcome.Read);
+        await using HealthHarness harness = HealthHarness.Create(checks: [typeof(ScriptedConfigurationCheck)]);
+
+        PostgresDiagnosticsSnapshot snapshot = await Diagnostics(harness).GetSnapshotAsync(
+            Database(harness), PostgresDiagnosticsRequest.FindingsOnly, Token);
+
+        snapshot.Outcome.Should().Be(PostgresReadOutcome.Read, snapshot.Reason);
     }
 
     [Fact]

@@ -32,6 +32,12 @@
     <p class="ms-muted ms-overview-health-withheld">@HealthPresentation.Withheld(report.WithheldCount, report.WithheldReason)</p>
 }
 
+@* A list with nothing above a suggestion on it would read as an all-clear while checks could not run. *@
+@if (Report is HealthReport swept && Findings is IReadOnlyList<HealthReportFinding> drawn && HealthPresentation.UncheckedNote(swept, drawn) is { } note)
+{
+    <p class="ms-muted ms-overview-health-failed">@note</p>
+}
+
 @code {
     /// <summary>The report the findings are of (<c>HealthReport</c>). <see cref="object" />, as the other two, because a component's parameter is public and the type is not.</summary>
     [Parameter, EditorRequired]

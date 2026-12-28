@@ -56,14 +56,14 @@
             @CardView(card)
         }
 
-        @if (view.FindingsNote is { Length: > 0 } note)
-        {
-            <p class="ms-muted ms-conn-note">@note</p>
+        @* One note about the findings themselves: why they were not read, or that some checks could not run. With no card, the line above says the latter. *@
+        @{
+            string? unread = view.FindingsNote is { Length: > 0 } why ? why : null;
+            string? missed = unread is null && shown.Count > 0 && view.UncheckedCount > 0 ? HealthPresentation.CouldNotRunText(view.UncheckedCount) + "." : null;
         }
-
-        @if (shown.Count > 0 && view.UncheckedCount > 0)
+        @if ((unread ?? missed) is { } note)
         {
-            <p class="ms-muted ms-conn-note ms-conn-unchecked">@(HealthPresentation.CouldNotRunText(view.UncheckedCount)).</p>
+            <p class="ms-muted ms-conn-note @(missed is null ? null : "ms-conn-unchecked")">@note</p>
         }
 
         @if (view.FindingsWithheld > 0)

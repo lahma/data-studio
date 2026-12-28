@@ -51,7 +51,11 @@ public class StandingProseTests
     /// notice that changes how to read the screen (D55 rule 4: a refusal, a value the login may not read, a list that was cut, how old the selectivities are, that database triggers run),
     /// the transaction numbers in words with what to do about them, or the line that says when the page read. Their explanations are in an <c>About</c> or an <c>InfoHint</c>.
     /// </remarks>
-    private const int Ceiling = 690;
+    /// <remarks>
+    /// Raised to 692, a named change: two notices that change how to read the screen (D55 rule 4), that checks of the sweep could not run, so what is listed, or nothing, is no all-clear.
+    /// One is in the list of findings every Overview shares (<c>HealthFindingsList</c>), one on the Overviews that show nothing when nothing needs attention (<c>HealthAttention</c>).
+    /// </remarks>
+    private const int Ceiling = 692;
 
     private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
     {

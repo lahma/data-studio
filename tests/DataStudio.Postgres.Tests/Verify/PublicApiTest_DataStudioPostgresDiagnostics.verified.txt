@@ -199,6 +199,7 @@ namespace DataStudio.Postgres
         public DataStudio.Postgres.PostgresStorageSection? Storage { get; init; }
         public DataStudio.Postgres.PostgresWalSection? Wal { get; init; }
         public System.Collections.Generic.IReadOnlyDictionary<string, string> Withheld { get; init; }
+        public System.Collections.Generic.IReadOnlyList<DataStudio.Postgres.PostgresCheck> ChecksThatCouldNotRun() { }
         public System.Collections.Generic.IReadOnlyList<DataStudio.Postgres.PostgresFindingGroup> FindingsByCheck() { }
         public string ToJson() { }
     }

@@ -146,8 +146,8 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
         IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
         page.WaitForAssertion(() => page.FindAll("section.ms-overview-health").Should().ContainSingle(), Wait);
 
-        page.FindAll("p.ms-health-unchecked").Should().ContainSingle();
-        page.Find("section.ms-overview-health p.ms-health-unchecked").TextContent.Trim().Should().StartWith("3 checks could not run.");
+        page.FindAll("p.ms-health-unchecked").Should().BeEmpty("it is said once, in the section");
+        page.Find("section.ms-overview-health p.ms-overview-health-failed").TextContent.Trim().Should().Be("3 checks could not run.");
     }
 
     /// <summary>A list of findings is no all-clear, and the Health page it links to says what could not run.</summary>
@@ -159,7 +159,7 @@ public sealed class SqliteOverviewAnatomyTests : IDisposable
         IRenderedComponent<SqliteOverview> page = context.Render<SqliteOverview>();
         page.WaitForAssertion(() => page.FindAll(".ms-overview-health-list li").Should().NotBeEmpty(), Wait);
 
-        page.FindAll(".ms-health-unchecked").Should().BeEmpty();
+        page.FindAll(".ms-health-unchecked, .ms-overview-health-failed").Should().BeEmpty();
     }
 
     /// <summary>The report's checks, all of them run but three: one failed, one timed out and one failed below the visitor's gate.</summary>

@@ -176,11 +176,6 @@
             else
             {
                 <HealthFindingsList Report="health" Findings="TopFindings" Scope="State.ActiveScope" SourceParameter="@Descriptor.SourceQueryParameter" Route="@HealthLinks.Route" />
-
-                @if (HealthPresentation.UncheckedNote(health, TopFindings) is { } note)
-                {
-                    <p class="ms-muted ms-overview-health-failed">@note</p>
-                }
             }
         </section>
 
