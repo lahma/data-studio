@@ -584,11 +584,6 @@ internal sealed class StudioScopeCatalog : IStudioScopeCatalog
         TenantList tenants,
         CancellationToken cancellationToken)
     {
-        if (!authorization.IsEnabled)
-        {
-            return tenants;
-        }
-
         if (tenants.Ids.Count == 0)
         {
             return MarkedUnderPolicy(tenants);

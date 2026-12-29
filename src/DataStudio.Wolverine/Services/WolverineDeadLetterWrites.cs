@@ -543,7 +543,7 @@ internal sealed class WolverineDeadLetterWrites(
     {
         WolverineLoadedDeadLetter? loaded = null;
 
-        if (id != Guid.Empty)
+        if (id != Guid.Empty && await authorization.StudioIsOpenAsync(cancellationToken))
         {
             WolverineReadResult<WolverineLoadedDeadLetter?> read = await reads.RunAsync(entry.Store, token => WolverineDeadLettersService.LoadOneAsync(entry, id, token), cancellationToken);
 

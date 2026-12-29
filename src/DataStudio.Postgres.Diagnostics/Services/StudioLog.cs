@@ -114,7 +114,7 @@ internal static partial class StudioLog
     /// reads the startup log rather than discovered on a screen.
     /// </para>
     /// <para>
-    /// Event ids <c>9230-9234</c> belong to the database browser; <c>9233-9234</c> are unassigned (9231 is the database kit's <c>ScopePolicyFailed</c>, 9232 its <c>ActionRefused</c>).
+    /// Event ids <c>9230-9234</c> belong to the database browser; <c>9234</c> is unassigned (9231 is the database kit's <c>ScopePolicyFailed</c>, 9232 its <c>ActionRefused</c>, 9233 the shell's <c>OpeningPolicyFailed</c>).
     /// </para>
     /// </remarks>
     [LoggerMessage(EventId = 9230, Level = LogLevel.Warning, Message = "Data Studio's database browser may show every schema ({BrowsableSchemasOption} contains \"*\") and {SqlConsoleRoleOption} is not set, so it reads the catalog and rows as the source's own Postgres role: every table that role can select from is browsable by anyone granted {BrowseDatabaseOption}. Set SqlConsoleRole to a role that can read only what the browser should show.")]

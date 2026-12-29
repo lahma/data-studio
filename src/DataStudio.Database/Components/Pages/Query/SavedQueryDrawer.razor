@@ -2,6 +2,7 @@
 @using DataStudio.Database.Services.Query
 @implements IAsyncDisposable
 @inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @*
     Recent and saved queries, kept in the browser rather than on the server.
@@ -373,11 +374,7 @@
 
         try
         {
-            await JsRuntime.InvokeAsync<bool>(
-                "martenStudio.download.text",
-                "data-studio-queries.json",
-                "application/json",
-                json);
+            await HandOver.SaveTextAsync("data-studio-queries.json", "application/json", json);
         }
         catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
         {

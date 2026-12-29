@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Claims;
 
+using DataStudio.Marten.Tests.Support;
 using DataStudio.Services;
 using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
@@ -71,6 +72,24 @@ public class WolverineDeadLetterWritesTests
 
     private static Task<WolverineWriteResult> Selected(Rig rig, WolverineCapability capability, params Guid[] ids) =>
         rig.Writes.WriteAsync(WolverineWriteRequest.OfSelected(capability, rig.Entry.Store, ids), TestContext.Current.CancellationToken);
+
+    [Theory]
+    [InlineData(nameof(WolverineCapability.ReplayDeadLetters))]
+    [InlineData(nameof(WolverineCapability.DiscardDeadLetters))]
+    public async Task A_visitor_the_studio_is_not_open_to_any_more_has_no_dead_letter_read_or_written_for_them(string capability)
+    {
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        rig.Letters.Items.Add(letter);
+        ((EveryoneIsAdmitted) rig.Context.Services.GetRequiredService<IStudioAdmission>()).StillAdmitted = false;
+
+        WolverineWriteResult result = await One(rig, Enum.Parse<WolverineCapability>(capability), letter.Id);
+
+        result.Status.Should().Be(WolverineWriteStatus.NotFound);
+        rig.Letters.Lookups.Should().BeEmpty();
+        rig.Letters.Items.Should().ContainSingle();
+        Audit(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+    }
 
     // ---------------------------------------------------------------------------------------------------------------------------------- 1. the capability
 

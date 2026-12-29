@@ -19,7 +19,7 @@ namespace DataStudio.Kafka.Services;
 /// <c>SourceAuthorizationPolicy</c> and <c>WriteAuthorizationPolicy</c> are asked about <c>MartenStoreResource</c> or
 /// <c>PostgresResource</c>, and their handlers are written for those types: handing one a <see cref="KafkaTopicResource" /> under
 /// the same policy name is what D30 forbids. For the same reason the host's <c>StudioAuthorization</c> is not reused through a second
-/// resource factory. With neither Kafka module policy set nothing is asked and everything passes.
+/// resource factory. With neither Kafka module policy set nothing more is asked than whether the studio is still open to the visitor (<see cref="IStudioAdmission.StillAdmitsAsync" />), and everything passes.
 /// </para>
 /// <para>
 /// <b>What a question asks.</b> A read (no capability) asks <see cref="KafkaOptions.ClusterAuthorizationPolicy" /> with
@@ -42,12 +42,14 @@ namespace DataStudio.Kafka.Services;
 /// <param name="options">The Kafka module's options.</param>
 /// <param name="authorizationService">The application's policy evaluator.</param>
 /// <param name="authenticationStateProvider">Who is asking.</param>
+/// <param name="admission">Whether the studio is open to them: every question asks it first.</param>
 /// <param name="logger">Where event 9612 goes.</param>
 /// <param name="once">The window that makes event 9612 a Warning once; optional so that a test can build the service by hand (without it every failure is a Warning).</param>
 internal sealed class KafkaAuthorization(
     IOptions<KafkaOptions> options,
     IAuthorizationService authorizationService,
     AuthenticationStateProvider authenticationStateProvider,
+    IStudioAdmission admission,
     ILogger<KafkaAuthorization> logger,
     KafkaLogOnce? once = null)
 {
@@ -77,6 +79,11 @@ internal sealed class KafkaAuthorization(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(cluster);
+
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
 
         if (!IsEnabled)
         {
@@ -196,6 +203,11 @@ internal sealed class KafkaAuthorization(
 
         int limit = take ?? int.MaxValue;
 
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return [];
+        }
+
         if (!IsEnabled)
         {
             return [.. clusters.Take(limit)];
@@ -247,6 +259,11 @@ internal sealed class KafkaAuthorization(
 
         int limit = take ?? int.MaxValue;
 
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return [];
+        }
+
         if (!IsEnabled)
         {
             return [.. topics.Take(limit)];
@@ -295,6 +312,11 @@ internal sealed class KafkaAuthorization(
     {
         ArgumentNullException.ThrowIfNull(cluster);
         ArgumentNullException.ThrowIfNull(topics);
+
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
 
         if (!IsEnabled)
         {

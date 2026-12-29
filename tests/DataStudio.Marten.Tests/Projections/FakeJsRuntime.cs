@@ -22,6 +22,9 @@ internal sealed class FakeJsRuntime : IJSRuntime
     /// <summary>What <c>visibility.watch</c> answers: whether the tab starts hidden.</summary>
     public bool StartsHidden { get; set; }
 
+    /// <summary>What <c>visibility.isHidden</c> answers, and when.</summary>
+    public Task<bool> IsHidden { get; set; } = Task.FromResult(false);
+
     /// <summary>What every call throws, when a test is about prerendering or a browser that refused.</summary>
     public Exception? Failure { get; set; }
 
@@ -41,17 +44,17 @@ internal sealed class FakeJsRuntime : IJSRuntime
         // A test fake forwarding to its own Invoke<TValue>, not a studio interop call site: BL0016 (SDK 11) is for real call
         // sites, which the studio guards with StudioLiveUpdates.IsInteropUnavailable (hard rule 15).
 #pragma warning disable BL0016
-        Invoke<TValue>(identifier, args);
+        Invoke<TValue>(identifier, args, CancellationToken.None);
 #pragma warning restore BL0016
 
     public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
         // A test fake forwarding to its own Invoke<TValue>, not a studio interop call site: BL0016 (SDK 11) is for real call
         // sites, which the studio guards with StudioLiveUpdates.IsInteropUnavailable (hard rule 15).
 #pragma warning disable BL0016
-        Invoke<TValue>(identifier, args);
+        Invoke<TValue>(identifier, args, cancellationToken);
 #pragma warning restore BL0016
 
-    private ValueTask<TValue> Invoke<TValue>(string identifier, object?[]? args)
+    private ValueTask<TValue> Invoke<TValue>(string identifier, object?[]? args, CancellationToken cancellationToken)
     {
         Calls.Enqueue(identifier);
 
@@ -65,6 +68,11 @@ internal sealed class FakeJsRuntime : IJSRuntime
             WatchToken = args?.Length > 0 ? args[0] as string : null;
             DotNetReference = args?.Length > 1 ? args[1] : null;
             return ValueTask.FromResult((TValue) (object) StartsHidden);
+        }
+
+        if (identifier == "martenStudio.visibility.isHidden")
+        {
+            return new ValueTask<TValue>(((Task<TValue>) (object) IsHidden).WaitAsync(cancellationToken));
         }
 
         if (identifier == "martenStudio.visibility.unwatch")

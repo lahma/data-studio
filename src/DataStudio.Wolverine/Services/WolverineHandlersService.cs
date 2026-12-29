@@ -1,3 +1,5 @@
+using DataStudio.Services;
+
 namespace DataStudio.Wolverine.Services;
 
 /// <summary>The Message handlers page's view an address names: two contains filters, each in the query string so that a link reproduces the view.</summary>
@@ -88,13 +90,14 @@ internal sealed record WolverineHandlersPage(IReadOnlyList<WolverineHandlerChain
 }
 
 /// <summary>
-/// The Message handlers page's reads (D57): the application's Wolverine configuration, from memory, through <see cref="IWolverineHandlerParts" />. It asks the shell's policy only (the page shows configuration, and no store is read),
-/// and reads no message store, routes nothing and compiles nothing.
+/// The Message handlers page's reads (D57), and what the Message stores page shows of this node's sending agents: the application's Wolverine configuration, from memory, through <see cref="IWolverineHandlerParts" />. It asks the shell's
+/// policy only (this is configuration, and no store is read), and reads no message store, routes nothing and compiles nothing.
 /// </summary>
+/// <param name="admission">Whether the studio is open to the visitor: every read asks it first.</param>
 /// <param name="parts">What the runtime holds.</param>
 /// <param name="agents">What this node's sending agents and listeners are doing (3.1.2, issue #267): the serving node's own view, in memory.</param>
 /// <param name="clock">The clock; the host's <c>TimeProvider</c> when it registered one, else the system's.</param>
-internal sealed class WolverineHandlersService(IWolverineHandlerParts parts, IWolverineAgentParts agents, TimeProvider? clock = null)
+internal sealed class WolverineHandlersService(IStudioAdmission admission, IWolverineHandlerParts parts, IWolverineAgentParts agents, TimeProvider? clock = null)
 {
     private readonly TimeProvider time = clock ?? TimeProvider.System;
 
@@ -102,10 +105,22 @@ internal sealed class WolverineHandlersService(IWolverineHandlerParts parts, IWo
 
     /// <summary>Reads the handlers and endpoints and applies <paramref name="filter" />: a message type or handler type that contains the text, ignoring case.</summary>
     /// <param name="filter">The view the address names.</param>
-    public WolverineHandlersPage Read(WolverineHandlersFilter filter)
+    /// <param name="cancellationToken">Abandons the question whether the studio is open.</param>
+    /// <returns>The page, or <see langword="null" /> when the visitor is not admitted any more.</returns>
+    public async ValueTask<WolverineHandlersPage?> ReadAsync(WolverineHandlersFilter filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
 
+        return await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false) ? Read(filter) : null;
+    }
+
+    /// <summary>How many durable sending agents of this node are latched: what they would send waits in the outbox. None for a visitor who is not admitted any more.</summary>
+    /// <param name="cancellationToken">Abandons the question whether the studio is open.</param>
+    public async ValueTask<int> LatchedDurableSendersAsync(CancellationToken cancellationToken) =>
+        await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false) ? agents.Read().LatchedDurableSenders : 0;
+
+    private WolverineHandlersPage Read(WolverineHandlersFilter filter)
+    {
         WolverineHandlersSnapshot snapshot = parts.Read();
         WolverineAgentsSnapshot node = agents.Read();
 

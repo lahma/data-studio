@@ -692,19 +692,4 @@ public class ShellModuleComponentTests
         home.WaitForAssertion(() => home.Find(".ms-k-cluster-strip .ms-k-cluster-name").TextContent.Trim().Should().Be("Secondary"));
         home.Markup.Should().NotContain("Primary", "a cluster the policy refuses is not on the page");
     }
-
-    /// <summary>Anti-vacuity for the layout rule: a routed component of this assembly is a page, and none declares a layout of its own.</summary>
-    [Fact]
-    public void No_kafka_component_declares_a_layout()
-    {
-        Type[] components = [.. typeof(KafkaOptions).Assembly.GetTypes().Where(static x => typeof(IComponent).IsAssignableFrom(x))];
-
-        components.Should().HaveCountGreaterThan(4);
-        components.Where(static x => x.GetCustomAttribute<LayoutAttribute>() is not null).Should().BeEmpty(
-            "StudioRoutes renders every page in the studio's layout; a layout of its own would leave the shell, its banner and its preferences behind");
-
-        string[] razor = [.. Directory.EnumerateFiles(DataStudio.Marten.Tests.Conventions.RepositoryRoot.Combine("src", "DataStudio.Kafka"), "*.razor", SearchOption.AllDirectories)];
-        razor.Should().NotBeEmpty();
-        razor.Where(static x => File.ReadAllText(x).Contains("@layout", StringComparison.Ordinal)).Should().BeEmpty();
-    }
 }

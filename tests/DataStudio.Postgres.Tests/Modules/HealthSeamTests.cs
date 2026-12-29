@@ -165,6 +165,7 @@ public class HealthSeamTests
             PostgresDescriptor.Instance,
             new TestSourceAuthorizationService(),
             new TestAuthenticationStateProvider(),
+            new EveryoneIsAdmitted(),
             NullLogger<StudioAuthorization>.Instance);
 
         using ServiceProvider services = new ServiceCollection().BuildServiceProvider();

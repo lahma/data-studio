@@ -256,7 +256,7 @@ public class StudioAuthorizationPolicyFailureTests
         StudioActionLogService ring = new();
         StudioState state = new(new FakeStudioScopeCatalog(), Microsoft.Extensions.Logging.Abstractions.NullLogger<StudioState>.Instance);
         StudioActionLog audit = new(
-            new StudioActivity(ring, visitor, []),
+            new StudioActivity(ring, visitor, new EveryoneIsAdmitted(), []),
             logs.CreateFactory().CreateLogger<StudioActionLog>(),
             visitor,
             state,

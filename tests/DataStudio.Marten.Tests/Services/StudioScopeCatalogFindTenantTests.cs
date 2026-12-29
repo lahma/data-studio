@@ -28,6 +28,7 @@ public class StudioScopeCatalogFindTenantTests
             MartenDescriptor.Instance,
             new TestStoreAuthorizationService(),
             new TestAuthenticationStateProvider(),
+            new EveryoneIsAdmitted(),
             NullLogger<StudioAuthorization>.Instance);
 
         return new StudioScopeCatalog(sources, authorization, NullLogger<StudioScopeCatalog>.Instance);

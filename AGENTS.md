@@ -151,7 +151,7 @@ MartenCapabilities.All()` is the one-line, greppable opt-in, and a disabled cont
 for a feature that is off says only that it is not available here. Full text: [authorization.md](docs/maintainers/authorization.md#d4).
 
 **D5 — Three authorization layers, plus two process-wide switches.** The shell's `AuthorizationPolicy` decides who gets in, on every endpoint including the front
-page; the module's own policy (`MartenOptions.StoreAuthorizationPolicy`, `PostgresOptions.SourceAuthorizationPolicy`, D35's for Kafka) decides which store, database
+page, and again in the circuit, where no page is created and no service answers before it says yes; the module's own policy (`MartenOptions.StoreAuthorizationPolicy`, `PostgresOptions.SourceAuthorizationPolicy`, D35's for Kafka) decides which store, database
 and tenant, enforced on **every** data call; `WriteAuthorizationPolicy` decides each mutating call. The shell's `ReadOnly` turns every module's capabilities off, a
 module's own `ReadOnly` turns off that module's only, and `Capabilities` sit on top; a startup guard refuses a mapping that answered none of it. A policy that cannot
 answer has allowed nothing. Full text: [authorization.md](docs/maintainers/authorization.md#d5).

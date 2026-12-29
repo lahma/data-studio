@@ -1,3 +1,4 @@
+using DataStudio.Marten.Tests.Support;
 using DataStudio.Services;
 using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
@@ -323,6 +324,21 @@ public class WolverineDeadLettersServiceTests
     // ---------------------------------------------------------------------------------------------------
     // One dead letter
     // ---------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_visitor_the_studio_is_not_open_to_any_more_has_no_dead_letter_read_for_them()
+    {
+        using Rig rig = MakeRig();
+        DeadLetterEnvelope letter = FakeDeadLetters.Letter();
+        rig.Letters.Items.Add(letter);
+        ((EveryoneIsAdmitted) rig.Context.Services.GetRequiredService<IStudioAdmission>()).StillAdmitted = false;
+
+        WolverineOpening opening = await rig.Service.ShowAsync(rig.Entry, letter.Id.ToString("D"), TestContext.Current.CancellationToken);
+
+        opening.Status.Should().Be(WolverineOpeningStatus.NotFound);
+        rig.Letters.Lookups.Should().BeEmpty();
+        Audit(rig).Should().ContainSingle().Which.Outcome.Should().Be(StudioActionOutcome.Refused);
+    }
 
     [Fact]
     public async Task Opening_a_dead_letter_shows_its_facts_headers_and_json_body_masks_a_credential_header_and_audits_the_opening_with_nothing_of_the_body()

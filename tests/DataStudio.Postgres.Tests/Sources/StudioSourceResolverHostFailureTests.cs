@@ -104,7 +104,7 @@ public class StudioSourceResolverHostFailureTests
         TestAuthenticationStateProvider users = new();
         StudioActionLogService ring = new();
         StudioActionLog audit = new(
-            new StudioActivity(ring, users, []),
+            new StudioActivity(ring, users, new EveryoneIsAdmitted(), []),
             factory.CreateLogger<StudioActionLog>(),
             users,
             new StudioState(null!, factory.CreateLogger<StudioState>()), // the gate names the scope of every entry, so the active one is never read
@@ -137,7 +137,7 @@ public class StudioSourceResolverHostFailureTests
     }
 
     private static StudioAuthorization Authorization(IStudioSettings settings) =>
-        new(settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider(), Microsoft.Extensions.Logging.Abstractions.NullLogger<StudioAuthorization>.Instance);
+        new(settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider(), new EveryoneIsAdmitted(), Microsoft.Extensions.Logging.Abstractions.NullLogger<StudioAuthorization>.Instance);
 
     private static StudioSourceResolver Resolver(ThrowingSource source, ILoggerFactory? factory)
     {

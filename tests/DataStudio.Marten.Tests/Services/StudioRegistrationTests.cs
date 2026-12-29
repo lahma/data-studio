@@ -27,6 +27,7 @@ using DataStudio.Marten.Services.Schema;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -104,6 +105,8 @@ public class StudioRegistrationTests
         // What a page says, and logs, of a failure it did not expect.
         (typeof(PageFailures), ServiceLifetime.Singleton, How.Type, typeof(PageFailures)),
         (typeof(ColumnCatalog), ServiceLifetime.Singleton, How.Type, typeof(ColumnCatalog)),
+        // D5, layer 1 in the circuit: whether its visitor may have the studio.
+        (typeof(IStudioAdmission), ServiceLifetime.Scoped, How.Type, typeof(StudioAdmission)),
         (typeof(StudioPreferences), ServiceLifetime.Scoped, How.Type, typeof(StudioPreferences)),
         (typeof(StudioState), ServiceLifetime.Scoped, How.Type, typeof(StudioState)),
         (typeof(DatabaseScopeAccess), ServiceLifetime.Scoped, How.Type, typeof(DatabaseScopeAccess)),
@@ -115,9 +118,13 @@ public class StudioRegistrationTests
         (typeof(StudioActionLog), ServiceLifetime.Scoped, How.Type, typeof(StudioActionLog)),
         (typeof(IStudioAuditScopeGate), ServiceLifetime.Scoped, How.Type, typeof(DatabaseAuditGate)),
         (typeof(ToastService), ServiceLifetime.Scoped, How.Type, typeof(ToastService)),
+        (typeof(StudioHandOver), ServiceLifetime.Scoped, How.Type, typeof(StudioHandOver)),
         (typeof(StudioSnapshotCache), ServiceLifetime.Singleton, How.Type, typeof(StudioSnapshotCache)),
         // The shell's live-update loop logs in the studio's words: this studio's own log methods, chosen by its product.
         (typeof(StudioLiveLog), ServiceLifetime.Singleton, How.Factory, typeof(StudioLiveLog)),
+        // D10: the loops wait for the circuit's connection, which the circuit tells the same object as its handler.
+        (typeof(StudioConnection), ServiceLifetime.Scoped, How.Type, typeof(StudioConnection)),
+        (typeof(CircuitHandler), ServiceLifetime.Scoped, How.Factory, typeof(StudioConnection)),
         (typeof(StudioLiveUpdatesFactory), ServiceLifetime.Scoped, How.Type, typeof(StudioLiveUpdatesFactory)),
         (typeof(StudioRailBadges), ServiceLifetime.Scoped, How.Type, typeof(StudioRailBadges)),
         (typeof(StudioRailEntries), ServiceLifetime.Scoped, How.Type, typeof(StudioRailEntries)),

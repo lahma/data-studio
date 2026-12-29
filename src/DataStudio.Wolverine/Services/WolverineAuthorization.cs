@@ -16,7 +16,7 @@ namespace DataStudio.Wolverine.Services;
 /// <remarks>
 /// <para>
 /// <b>It never asks the shell's policies, and never falls back to them.</b> The other modules' policies are written for their own resources, and handing one a <see cref="WolverineStoreResource" /> under the same
-/// policy name is what D30 forbids. With neither of the module's policies set nothing is asked and everything passes (the shell's <c>AuthorizationPolicy</c> has decided who gets in).
+/// policy name is what D30 forbids. With neither of the module's policies set nothing more is asked than whether the studio is still open to the visitor (<see cref="IStudioAdmission.StillAdmitsAsync" />), and everything passes (the shell's <c>AuthorizationPolicy</c> has decided who gets in).
 /// </para>
 /// <para>
 /// <b>What a question asks.</b> The <c>store</c> in every resource is the catalog's own address, never a visitor's spelling. A read (no capability) asks
@@ -32,12 +32,14 @@ namespace DataStudio.Wolverine.Services;
 /// <param name="options">The module's options.</param>
 /// <param name="authorizationService">The application's policy evaluator.</param>
 /// <param name="authenticationStateProvider">Who is asking.</param>
+/// <param name="admission">Whether the studio is open to them: every question asks it first.</param>
 /// <param name="logger">Where event 9720 goes.</param>
 /// <param name="throttle">The window that makes event 9720 a Warning once; optional so that a test can build the service by hand (without it every failure is a Warning).</param>
 internal sealed class WolverineAuthorization(
     IOptions<WolverineModuleOptions> options,
     IAuthorizationService authorizationService,
     AuthenticationStateProvider authenticationStateProvider,
+    IStudioAdmission admission,
     ILogger<WolverineAuthorization> logger,
     StudioLogThrottle? throttle = null)
 {
@@ -58,6 +60,10 @@ internal sealed class WolverineAuthorization(
 
         return capability is null ? store : Normalize(options.Value.WriteAuthorizationPolicy) ?? store;
     }
+
+    /// <summary>Whether the studio is open to the visitor at all. Asked before a row is read whose own tenant decides who may see it.</summary>
+    /// <param name="cancellationToken">Cancels the question.</param>
+    public ValueTask<bool> StudioIsOpenAsync(CancellationToken cancellationToken) => admission.StillAdmitsAsync(cancellationToken);
 
     /// <summary>
     /// What the visitor may read of a store's rows (D57): the whole store (<c>(Store, null, null)</c>), or the store that is exclusively one tenant's database for that tenant (<c>(Store, tenant, null)</c>), or nothing: Wolverine keeps no
@@ -120,6 +126,11 @@ internal sealed class WolverineAuthorization(
     {
         ArgumentNullException.ThrowIfNull(store);
 
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
         if (!IsEnabled)
         {
             return true;
@@ -180,6 +191,11 @@ internal sealed class WolverineAuthorization(
 
         WolverineStoreEntry[] candidates = [.. stores];
 
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return [];
+        }
+
         if (!IsEnabled)
         {
             return candidates;
@@ -217,6 +233,11 @@ internal sealed class WolverineAuthorization(
         ArgumentNullException.ThrowIfNull(entry);
 
         string[] candidates = [.. entry.TenantIds.Take(max)];
+
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return [];
+        }
 
         if (!IsEnabled)
         {

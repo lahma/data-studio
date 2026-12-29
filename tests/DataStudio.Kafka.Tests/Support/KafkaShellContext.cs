@@ -79,6 +79,8 @@ internal sealed class KafkaShellContext : BunitContext
         // The circuit is the one root here: what the shell scopes to a circuit is one instance of the context.
         Services.AddSingleton<StudioActivity>();
         Services.AddSingleton<ToastService>();
+        Services.AddSingleton<StudioHandOver>();
+        Services.AddSingleton<StudioConnection>();
         Services.AddSingleton<StudioLiveUpdatesFactory>();
         Services.AddSingleton<StudioRailBadges>();
         Services.AddSingleton<StudioRailEntries>();
@@ -87,8 +89,9 @@ internal sealed class KafkaShellContext : BunitContext
         Services.AddSingleton<IOptions<DataStudioOptions>>(Microsoft.Extensions.Options.Options.Create(ShellOptions));
         Services.AddSingleton<IOptions<KafkaOptions>>(Microsoft.Extensions.Options.Options.Create(options));
 
-        // The visitor.
+        // The visitor, whom the policy that opens the studio admits unless a test is about that policy.
         Services.AddSingleton<AuthenticationStateProvider>(AuthenticationState);
+        Services.AddSingleton<IStudioAdmission, EveryoneIsAdmitted>();
 
         // The circuit's clock and zone: UTC, so that a time on a page reads the same wherever the suite runs.
         Services.AddSingleton(static provider =>

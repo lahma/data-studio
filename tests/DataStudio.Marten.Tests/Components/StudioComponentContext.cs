@@ -124,6 +124,7 @@ internal class StudioComponentContext : BunitContext
 
         // Every live page builds its own loop from this, so the circuit's container never tracks one.
         Services.AddSingleton(DataStudio.Database.Services.Live.DatabaseLiveLogs.For());
+        Services.AddScoped<StudioConnection>();
         Services.AddScoped<StudioLiveUpdatesFactory>();
         Services.AddScoped<StudioRailBadges>();
         Services.AddScoped<StudioRailEntries>();
@@ -179,6 +180,7 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton<DatabaseScopeAccess>();
         Services.AddSingleton<IStudioModuleRail, DatabaseModuleRail>();
         Services.AddSingleton<ToastService>();
+        Services.AddSingleton<StudioHandOver>();
         Services.AddSingleton<StudioActionLogService>();
         Services.AddSingleton<StudioActivity>();
         Services.AddSingleton<StudioActionLog>();
@@ -189,6 +191,7 @@ internal class StudioComponentContext : BunitContext
         // here rather than resolved, so it does not seal the service provider either.
         MappedEndpoints = new StudioMappedEndpoints();
         Services.AddSingleton(MappedEndpoints);
+        Services.AddSingleton<DataStudio.Services.IStudioAdmission, EveryoneIsAdmitted>();
 
         // AddRazorComponents() would register these; a bUnit context has neither, and the layout carries
         // the prerendered theme and time zone across to the circuit through them.

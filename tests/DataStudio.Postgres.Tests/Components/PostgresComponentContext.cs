@@ -102,6 +102,7 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton(new SessionPoolObserver("DataStudio.Postgres.Tests." + Guid.NewGuid().ToString("N")));
 
         Services.AddSingleton(DataStudio.Database.Services.Live.DatabaseLiveLogs.For());
+        Services.AddScoped<StudioConnection>();
         Services.AddScoped<StudioLiveUpdatesFactory>();
         Services.AddScoped<StudioRailBadges>();
         Services.AddScoped<StudioRailEntries>();
@@ -148,6 +149,7 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton<DatabaseScopeAccess>();
         Services.AddSingleton<IStudioModuleRail, DatabaseModuleRail>();
         Services.AddSingleton<ToastService>();
+        Services.AddSingleton<StudioHandOver>();
         Services.AddSingleton<StudioActionLogService>();
         Services.AddSingleton<StudioActivity>();
         Services.AddSingleton<StudioActionLog>();
@@ -155,6 +157,7 @@ internal sealed class PostgresComponentContext : BunitContext
 
         MappedEndpoints = new StudioMappedEndpoints();
         Services.AddSingleton(MappedEndpoints);
+        Services.AddSingleton<DataStudio.Services.IStudioAdmission, DataStudio.Marten.Tests.Support.EveryoneIsAdmitted>();
 
         Services.AddSingleton<ComponentStatePersistenceManager>();
         Services.AddSingleton(static provider =>

@@ -14,7 +14,7 @@
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
 @inject IDatabaseEngine Engine
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 @inject ToastService Toasts
 @inject PageFailures Failures
 
@@ -597,7 +597,7 @@
     {
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
+            bool copied = await HandOver.CopyTextAsync(text);
 
             if (copied)
             {

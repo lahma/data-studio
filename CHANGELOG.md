@@ -1,3 +1,29 @@
+# 3.4.2
+
+3.4.2 is a patch release: the policy that opens the studio is asked in the Blazor circuit as well as on a request, and only the studio's own router draws its pages.
+**A policy that needs the HTTP request admits nobody from this release on**: read the first entry if yours is not one on roles, claims or a signed-in user. Nothing
+a host writes changes otherwise, no public type or member is added or removed, and the sixteen packages are at 3.4.2.
+
+- **Changed, every module, the scope of the policy that opens the studio:** the policy you state with `AuthorizationPolicy`, with `RequireAuthorization()` on
+  the mapping or with your `FallbackPolicy` was asked on every request for the studio. It is asked in the circuit too: before a page is created, at each
+  reconnect, and when your application's `AuthenticationStateProvider` reports another visitor. A visitor whom it does not admit sees *Not authorized* and a
+  link that loads the page again, nothing of the studio is created for them, and the services behind the pages, their copies and their downloads refuse them
+  too. An application that revalidates its sign-ins ends an open studio session with this policy alone; that took a store or source policy. A policy on roles,
+  claims or a signed-in user needs no change where the circuit knows the user, as it does in an ASP.NET Core application that adds nothing to it, and
+  `AllowAnonymous()` admits everyone as before.
+  In a circuit there is no request, so other setups get less there ([docs/authorization.md](docs/authorization.md#the-policy-in-the-circuit)):
+  - An `AuthenticationStateProvider` of your own names the visitor. With one that does not know the user of the request that opened the studio, nobody is admitted.
+  - A policy whose handler needs the `HttpContext` as its resource admits nobody. The page answers 200 and says *Not authorized* to every visitor.
+  - A policy with an authentication scheme that is not your default one admits its visitors when a studio page is loaded. It does not when your own Blazor app goes to
+    the studio by an enhanced navigation, until the visitor loads the page again: give such a link `data-enhance-nav="false"`.
+  - While a policy that waits for its answer is asked, the page is not there, so a reconnect creates it again. A policy that answers at once leaves it as it was.
+  - A mapping made after the application started, which the startup check cannot see, admits nobody when it states no policy and no `AllowAnonymous()`.
+- **Changed, every module, a studio page in a router of your own:** this was never supported. A router of your application that is given the studio's assemblies
+  draws an empty page at their addresses, for every visitor. Leave them out, and it answers *not found*
+  ([docs/setup.md](docs/setup.md)).
+- **Changed, every module, live pages:** they do not poll while the browser is not connected, as on a hidden tab, and refresh at the first poll after it is back.
+- **The log:** the new event 9233 says that the policy that opens the studio threw while it was asked in a circuit, with the exception. It is always a Warning.
+
 # 3.4.1
 
 3.4.1 is a patch release: what your application's code throws no longer reaches the Activity page or a part of a page in its own words, and a refusal names the

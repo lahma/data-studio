@@ -40,6 +40,7 @@ public class FindScopesTests
             MartenDescriptor.Instance,
             new TestStoreAuthorizationService(),
             new TestAuthenticationStateProvider(),
+            new EveryoneIsAdmitted(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<StudioAuthorization>.Instance);
     }
 

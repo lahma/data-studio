@@ -1,5 +1,10 @@
 using Bunit;
 
+using DataStudio.Marten.Tests.Support;
+using DataStudio.Services;
+
+using Microsoft.Extensions.DependencyInjection;
+
 namespace DataStudio.Marten.Tests.Json;
 
 /// <summary>
@@ -23,5 +28,7 @@ internal sealed class JsonTestContext : BunitContext
     public JsonTestContext()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton<IStudioAdmission, EveryoneIsAdmitted>();
+        Services.AddSingleton<StudioHandOver>();
     }
 }

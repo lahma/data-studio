@@ -1,7 +1,7 @@
 @using System.Globalization
 @using DataStudio.Kafka.Core.Scanning
 @inject ToastService Toasts
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @* What a record offers to do with itself: the "Copy as" menu, its permalink where the page is not already that address, and the link to the records
    around it. A search's detail draws them under the record (KafkaRecordDetail); the record page draws them in its header (D55 rule 3: an action is on the
@@ -107,7 +107,7 @@
     {
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
+            bool copied = await HandOver.CopyTextAsync(text);
 
             await (copied ? Toasts.Success("Copied the " + what + ".") : Toasts.Error("This browser refused the clipboard."));
         }

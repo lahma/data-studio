@@ -42,7 +42,7 @@ internal static class MartenSpine
         AuthenticationStateProvider visitor,
         ILoggerFactory? loggers = null,
         StudioLogThrottle? throttle = null) =>
-        new(Settings(options), Descriptor, policies, visitor, (loggers ?? NullLoggerFactory.Instance).CreateLogger<StudioAuthorization>(), throttle);
+        new(Settings(options), Descriptor, policies, visitor, new EveryoneIsAdmitted(), (loggers ?? NullLoggerFactory.Instance).CreateLogger<StudioAuthorization>(), throttle);
 
     /// <summary>The capability guard, over <paramref name="options" />.</summary>
     public static StudioCapabilityGuard Guard(IOptions<MartenOptions> options) => new(Settings(options));

@@ -33,6 +33,7 @@ public class WolverineAuthorizationTests
                 Microsoft.Extensions.Options.Options.Create(Options),
                 service ?? Authorization,
                 visitor ?? new TestAuthenticationStateProvider(),
+                Admission,
                 Log.CreateFactory().CreateLogger<WolverineAuthorization>(),
                 new StudioLogThrottle(Clock));
         }
@@ -44,6 +45,8 @@ public class WolverineAuthorizationTests
         public ManualTimeProvider Clock { get; }
 
         public CapturingLoggerProvider Log { get; }
+
+        public EveryoneIsAdmitted Admission { get; } = new();
 
         public WolverineAuthorization Subject { get; }
 
@@ -65,6 +68,21 @@ public class WolverineAuthorizationTests
         (await rig.Subject.IsAuthorizedAsync(A, null, null, TestContext.Current.CancellationToken)).Should().BeTrue();
         (await rig.Subject.IsAuthorizedAsync(A, "t", WolverineCapability.ReplayDeadLetters, TestContext.Current.CancellationToken)).Should().BeTrue();
         (await rig.Subject.FilterStoresAsync([Entry(A), Entry(B)], TestContext.Current.CancellationToken)).Should().HaveCount(2);
+        rig.Authorization.Calls.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("stores")]
+    public async Task A_visitor_who_is_not_admitted_to_the_studio_any_more_may_reach_no_store(string? policy)
+    {
+        using Rig rig = new(o => o.StoreAuthorizationPolicy = policy);
+        rig.Admission.StillAdmitted = false;
+
+        (await rig.Subject.IsAuthorizedAsync(A, null, null, TestContext.Current.CancellationToken)).Should().BeFalse();
+        (await rig.Subject.IsAuthorizedAsync(A, "t", WolverineCapability.ReplayDeadLetters, TestContext.Current.CancellationToken)).Should().BeFalse();
+        (await rig.Subject.FilterStoresAsync([Entry(A), Entry(B)], TestContext.Current.CancellationToken)).Should().BeEmpty();
+        (await rig.Subject.FilterTenantsAsync(Entry(A, "t"), 10, TestContext.Current.CancellationToken)).Should().BeEmpty();
         rig.Authorization.Calls.Should().BeEmpty();
     }
 

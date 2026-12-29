@@ -17,7 +17,7 @@ studio run against the host's in-process `IDocumentStore`; WebAssembly would nee
 security problem. `IsTrimmable=false` is stated in every shipped csproj, because components are bound by name and the document
 viewer deserializes into types found at run time. Full text: [architecture.md](../../docs/maintainers/architecture.md#d2).
 
-**D10 — No SignalR hub.** Pages poll with a `PeriodicTimer` at `DataStudioOptions.RefreshInterval`, paused on hidden tabs, through a
+**D10 — No SignalR hub.** Pages poll with a `PeriodicTimer` at `DataStudioOptions.RefreshInterval`, paused on hidden tabs and without a connection, through a
 single-flight snapshot cache so that N circuits cost one query per interval; there is no SignalR hub. Where the daemon
 is hosted in this process, a lazy observer on `ShardStateTracker` gives sub-second projection state. Full text:
 [architecture.md](../../docs/maintainers/architecture.md#d10).
@@ -27,7 +27,8 @@ map time, from each assembly's own compile-time root, to the segment it is serve
 so a module's pages are served at `{mount}/{segment}/…` and
 the shell's own (the front page, `{mount}/activity`) at the mount; and `/_blazor`, `blazor.web.js`, `opaque-redirect` and
 `_content/DataStudio` are mirrored under the mount path, and the host's own `_framework` and `_content` files forwarded there (`StudioEndpointMapper`). Do not rewrite it; there is no
-"integrate into the host's own Blazor app" mode. Full text: [architecture.md](../../docs/maintainers/architecture.md#d11).
+"integrate into the host's own Blazor app" mode, and every page names the layout that draws nothing (`ForeignRouterLayout`), so that only the studio's own router
+draws it. Full text: [architecture.md](../../docs/maintainers/architecture.md#d11).
 
 **D22 — `blazor.web.js` reaches the host through a `PackageReference`, not through a copy in this package.** The assets
 pack's `buildTransitive` targets make `_framework/blazor.web.js` the consuming project's own static web asset, and

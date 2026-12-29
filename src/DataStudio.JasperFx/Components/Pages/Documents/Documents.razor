@@ -18,6 +18,7 @@
 @inject ToastService Toasts
 @inject NavigationManager Navigation
 @inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 @inject IStoreSettings Settings
 @inject StudioDescriptor Descriptor
 @inject StoreSlots Slots
@@ -845,8 +846,14 @@
 
         try
         {
-            await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
-            await Toasts.Success($"Copied {selected.Count} id{(selected.Count == 1 ? string.Empty : "s")}.");
+            if (await HandOver.CopyTextAsync(text))
+            {
+                await Toasts.Success($"Copied {selected.Count} id{(selected.Count == 1 ? string.Empty : "s")}.");
+            }
+            else
+            {
+                await Toasts.Error("This browser refused the clipboard.");
+            }
         }
         catch (Exception exception) when (DocumentsInterop.IsUnavailable(exception))
         {

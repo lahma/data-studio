@@ -471,6 +471,14 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
             return new WolverineOpening(WolverineOpeningStatus.NotFound, null, null);
         }
 
+        string target = parsed.ToString("D", CultureInfo.InvariantCulture);
+
+        if (!await authorization.StudioIsOpenAsync(cancellationToken))
+        {
+            actions.RecordStoreDenied(entry.Store, null, OpenAction, target);
+            return new WolverineOpening(WolverineOpeningStatus.NotFound, null, null);
+        }
+
         // Read the row and its tenant, ask, and only then map, decode and describe it: a failure to describe a row the visitor may not open must read as "not found".
         WolverineReadResult<WolverineLoadedDeadLetter?> read = await reads.RunAsync(entry.Store, token => LoadOneAsync(entry, parsed, token), cancellationToken);
 
@@ -486,8 +494,6 @@ internal sealed class WolverineDeadLettersService(WolverineAuthorization authori
 
         bool allowed = await authorization.IsAuthorizedAsync(entry.Store, loaded.TenantId, null, cancellationToken)
             || (loaded.TenantId is null && entry.ExclusiveTenant is { } only && await authorization.IsAuthorizedAsync(entry.Store, only, null, cancellationToken));
-
-        string target = parsed.ToString("D", CultureInfo.InvariantCulture);
 
         if (!allowed)
         {

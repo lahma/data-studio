@@ -1,6 +1,7 @@
 using DataStudio.Services;
 using DataStudio.Services.Settings;
 
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -46,14 +47,20 @@ internal static class ShellRegistration
         // (there is no studio hub in v1 - plan D10).
         services.AddHttpContextAccessor();
 
-        // The ring of recent actions is the process's; who is driving a circuit, what it prefers and what it has been told are the circuit's.
+        // The ring of recent actions is the process's; who is driving a circuit, whether they may have the studio, what it prefers and what it has been told are the circuit's.
         services.TryAddSingleton<StudioActionLogService>();
+        services.TryAddScoped<IStudioAdmission, StudioAdmission>();
         services.TryAddScoped<StudioPreferences>();
         services.TryAddScoped<StudioActivity>();
+        services.TryAddScoped<StudioHandOver>();
         services.TryAddScoped<ToastService>();
 
         // The words the live-update loop logs in: the shell's own, unless a module registered its own (it replaces this one, in either order).
         services.TryAddSingleton(static provider => ShellLiveLog.Create(provider.GetService<TimeProvider>() ?? TimeProvider.System));
+
+        // Whether the circuit has a browser at the other end, which every loop asks. The circuit tells it as one of its handlers, so both names are one object.
+        services.TryAddScoped<StudioConnection>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<CircuitHandler, StudioConnection>(static provider => provider.GetRequiredService<StudioConnection>()));
 
         // A factory rather than the loop itself: StudioLiveUpdates is IAsyncDisposable, and a transient
         // registration would leave the circuit's container tracking one instance per page visit for the

@@ -45,6 +45,7 @@
     <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
     <!-- The signed-in visitor of the container a test builds, as the other fast suites' hosts have. -->
     <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Support/EveryoneIsAdmitted.cs" Link="Support/Linked/EveryoneIsAdmitted.cs" />
     <!-- bUnit's condition waits wait ten seconds, as in every project that renders components (testing.md, "Waits"). -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />
     <!-- The clock a test moves by hand, and a logger that keeps what it was asked to write: the cache, the throttle and events 9720 and 9721. -->

@@ -36,6 +36,7 @@ public class PageAnatomyTests
     private const string WorkbenchMarker = "<Workbench";
 
     private static readonly Regex RazorComment = new(@"@\*.*?\*@", RegexOptions.Compiled | RegexOptions.Singleline, TimeSpan.FromSeconds(5));
+    private static readonly Regex LayoutDirective = new(@"^@layout\s+(\S+)", RegexOptions.Compiled | RegexOptions.Multiline, TimeSpan.FromSeconds(5));
     private static readonly Regex PageDirective = new(@"^@page """, RegexOptions.Compiled | RegexOptions.Multiline, TimeSpan.FromSeconds(5));
 
     /// <summary>Pages not yet converted, sorted by path. A converting packet removes the pages it converts.</summary>
@@ -179,6 +180,35 @@ public class PageAnatomyTests
     public void The_scan_of_the_real_tree_finds_the_pages()
     {
         ScanPages().Length.Should().BeGreaterThanOrEqualTo(40, "the studio ships forty-odd pages; finding fewer means the scan stopped seeing them");
+    }
+
+    /// <summary>
+    /// A page is drawn by the studio's own router and by no other, because it names a layout that draws nothing (<c>ForeignRouterLayout</c>). The <c>_Imports.razor</c> of each project's <c>Components/Pages</c> says so for every page below it, so a page
+    /// has to be in that folder, and neither it nor a folder between may name another layout.
+    /// </summary>
+    [Fact]
+    public void Every_page_names_the_layout_that_only_the_studios_own_router_draws_it_without()
+    {
+        List<string> problems = [];
+        foreach (string page in ScanPages())
+        {
+            string[] segments = page.Split('/');
+            string imports = string.Join('/', [.. segments.Take(4), "_Imports.razor"]);
+            if (segments is not ["src", _, "Components", "Pages", _, ..] || !File.Exists(RepositoryRoot.Combine(imports.Split('/'))))
+            {
+                problems.Add(page + " is not below a Components/Pages with an _Imports.razor");
+                continue;
+            }
+
+            string[] files = [page, .. Enumerable.Range(4, segments.Length - 4).Select(x => string.Join('/', [.. segments.Take(x), "_Imports.razor"]))];
+            string[] layouts = [.. files.Select(static x => RepositoryRoot.Combine(x.Split('/'))).Where(File.Exists).SelectMany(static x => LayoutDirective.Matches(BlankComments(File.ReadAllText(x))).Select(static m => m.Groups[1].Value))];
+            if (layouts is not ["DataStudio.Components.Layout.ForeignRouterLayout"])
+            {
+                problems.Add(page + " names " + (layouts.Length == 0 ? "no layout" : string.Join(", ", layouts)));
+            }
+        }
+
+        problems.Should().BeEmpty();
     }
 
     private static string? MarkerProblem(string file, string marker)

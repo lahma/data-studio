@@ -27,26 +27,29 @@ internal sealed class StudioLiveUpdatesFactory
     private readonly IJSRuntime jsRuntime;
     private readonly ILoggerFactory loggerFactory;
     private readonly StudioLiveLog log;
+    private readonly StudioConnection connection;
 
     /// <remarks>
     /// <paramref name="log" /> is the module's words for what the loop logs, which the module that registered the shell gives. A module that throttles its
-    /// lines closes over its own throttle there; the shell names none.
+    /// lines closes over its own throttle there; the shell names none. <paramref name="connection" /> is the circuit's, which every loop of it waits for.
     /// </remarks>
     public StudioLiveUpdatesFactory(
         IJSRuntime jsRuntime,
         ILoggerFactory loggerFactory,
-        StudioLiveLog log)
+        StudioLiveLog log,
+        StudioConnection connection)
     {
         ArgumentNullException.ThrowIfNull(log);
 
         this.jsRuntime = jsRuntime;
         this.loggerFactory = loggerFactory;
         this.log = log;
+        this.connection = connection;
     }
 
     /// <summary>
     /// A polling loop for one page. The caller disposes it from its own <c>DisposeAsync</c>.
     /// </summary>
     public StudioLiveUpdates Create() =>
-        new(jsRuntime, loggerFactory.CreateLogger<StudioLiveUpdates>(), log);
+        new(jsRuntime, loggerFactory.CreateLogger<StudioLiveUpdates>(), log, connection);
 }

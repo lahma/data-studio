@@ -1,3 +1,5 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using DataStudio.Services
 @implements IDisposable
 @inject NavigationManager Navigation
 @inject INavigationInterception NavigationInterception
@@ -5,17 +7,26 @@
 @inject IJSRuntime JsRuntime
 @inject IShellSettings Settings
 @inject StudioShellDescriptor Descriptor
+@inject IStudioAdmission Admission
+@inject AuthenticationStateProvider AuthenticationState
+@inject StudioPreferences Preferences
 
 @* The built-in Blazor Router can only match the compile-time page templates, so the studio matches routes
    itself - against its descriptor's route table - to honour a custom mount path. Since 1.2 it also does what the
    Router does for the browser: it asks for navigation interception once (OnAfterRenderAsync), so a link, Back and
-   a page's own NavigateTo are handled by the circuit instead of being an enhanced-navigation fetch of the whole page. *@
-@if (routeData is not null)
+   a page's own NavigateTo are handled by the circuit instead of being an enhanced-navigation fetch of the whole page.
+
+   It is the one interactive component of the studio's document that draws anything of the studio, so it is where the policy that
+   opens the studio is asked in the circuit (IStudioAdmission): the layout, the modules' circuit hosts and the page are created
+   once the visitor is admitted, and removed when they no longer are. What the page's services do is held to the same answer. *@
+@if (admitted is true && routeData is not null)
 {
-    <RouteView RouteData="routeData" DefaultLayout="typeof(StudioLayout)" />
+    @* No RouteView: it draws a page in the layout the page names, and a studio page names the one for every router but this
+       (ForeignRouterLayout). *@
+    <LayoutView Layout="typeof(StudioLayout)">@PageOf(routeData)</LayoutView>
     <FocusOnNavigate RouteData="routeData" Selector="h1" />
 }
-else
+else if (admitted is true)
 {
     <LayoutView Layout="typeof(StudioLayout)">
         <div class="ms-page">
@@ -25,10 +36,44 @@ else
         </div>
     </LayoutView>
 }
+else
+{
+    <div class="ms-studio" data-theme="@Preferences.SelectedTheme" data-density="@Preferences.SelectedDensity">
+        <main class="ms-content">
+            @if (admitted is null)
+            {
+                <LoadingSpinner />
+            }
+            else
+            {
+                @* The link is a request, which the application's own sign-in answers: in the static document by the attribute, in the
+                   circuit by OnLocationChanged. *@
+                <div class="ms-page">
+                    <div class="ms-empty" role="alert">
+                        <h1 class="ms-empty-title">Not authorized</h1>
+                        <p class="ms-empty-description">You are not authorized to open @StudioShellIdentity.ProductName.</p>
+                        <p><a href="@SplitLocation(Navigation.Uri).WithoutFragment" data-enhance-nav="false" class="ms-btn">Load the page again</a></p>
+                    </div>
+                </div>
+            }
+        </main>
+    </div>
+}
 
 @code
 {
     private RouteData? routeData;
+
+    /// <summary>Whether the visitor may have the studio, or <see langword="null" /> while that is asked. Nothing of the studio exists unless it is <see langword="true" />.</summary>
+    private bool? admitted;
+
+    /// <summary>The number of the last question, so that the answer to an earlier one is dropped.</summary>
+    private int question;
+
+    private bool started;
+
+    /// <summary>Cancelled when the component is disposed: nobody waits for an answer then.</summary>
+    private readonly CancellationTokenSource disposal = new();
 
     /// <summary>Whether interception has been asked for: once per component, before the await, as the built-in Router does.</summary>
     private bool interceptionRequested;
@@ -50,20 +95,81 @@ else
     /// <summary>Set by a move to another path; cleared by the render after it. <c>FocusOnNavigate</c> looks for the heading once, and a page that reads first has none yet.</summary>
     private bool focusLateHeading;
 
-    protected override void OnInitialized()
+    /// <summary>
+    /// Asks before the first render rather than in <c>OnInitializedAsync</c>, which renders while it waits: with nothing rendered, the prerendered page stays on screen until a policy that takes its time has answered.
+    /// </summary>
+    public override async Task SetParametersAsync(ParameterView parameters)
     {
+        if (started)
+        {
+            await base.SetParametersAsync(parameters);
+            return;
+        }
+
+        started = true;
+        parameters.SetParameterProperties(this);
         Navigation.LocationChanged += OnLocationChanged;
+        AuthenticationState.AuthenticationStateChanged += OnVisitorChanged;
         routeData = Match(Navigation.Uri);
-        (lastPath, lastFragment) = SplitLocation(Navigation.Uri);
+        (lastPath, lastFragment, _) = SplitLocation(Navigation.Uri);
+        await AskAsync();
     }
+
+    /// <summary>
+    /// Asks whether the visitor may have the page on the address, and draws what the answer allows. While a question is open nothing of the studio is there; one that is answered at once, as a policy on roles and claims is, removes
+    /// nothing.
+    /// </summary>
+    private async Task AskAsync()
+    {
+        if (disposal.IsCancellationRequested)
+        {
+            return;
+        }
+
+        int asked = ++question;
+        ValueTask<bool> answer = Admission.AdmitsAsync(routeData?.PageType, disposal.Token);
+
+        if (!answer.IsCompleted && admitted is not null)
+        {
+            admitted = null;
+            StateHasChanged();
+        }
+
+        bool admits = await answer;
+        if (asked != question || disposal.IsCancellationRequested)
+        {
+            return;
+        }
+
+        admitted = admits;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// The visitor signed in or out, or the circuit was reconnected, which names its visitor anew. The provider raises this on any thread, and has told the admission first: it was created before this component listened.
+    /// </summary>
+    private void OnVisitorChanged(Task<AuthenticationState> visitor) => _ = InvokeAsync(AskAsync);
+
+    /// <summary>The page itself, as a <c>RouteView</c> creates it.</summary>
+    private static RenderFragment PageOf(RouteData route) => builder =>
+    {
+        builder.OpenComponent(0, route.PageType);
+        foreach ((string name, object? value) in route.RouteValues)
+        {
+            builder.AddComponentParameter(1, name, value);
+        }
+
+        builder.CloseComponent();
+    };
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         RouteData? next = Match(e.Location);
 
-        if (next is null && e.IsNavigationIntercepted && interceptionOn)
+        if ((next is null || admitted is not true) && e.IsNavigationIntercepted && interceptionOn)
         {
-            // A link, Back or Forward to an address under the mount that is not a studio page - a file, an endpoint, an address that
+            // For a visitor who is not admitted, any address: the server answers a request, with the application's sign-in where there is one.
+            // For one who is, a link, Back or Forward to an address under the mount that is not a studio page - a file, an endpoint, an address that
             // does not exist: the browser loads it, the built-in Router's rule. The page on screen stays until then. A document load
             // does not come through here (the first address is read in OnInitialized, with no event), so this cannot loop.
             Navigation.NavigateTo(e.Location, forceLoad: true);
@@ -72,7 +178,7 @@ else
 
         routeData = next;
         NoteLocation(e.Location);
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(AskAsync);
     }
 
     private RouteData? Match(string uri)
@@ -88,7 +194,7 @@ else
     /// </summary>
     private void NoteLocation(string location)
     {
-        (string path, string? fragment) = SplitLocation(location);
+        (string path, string? fragment, _) = SplitLocation(location);
         // Only ever set here: a page that rewrites its own query before the render that follows the move must not take it back.
         focusLateHeading |= !string.Equals(path, lastPath, StringComparison.Ordinal);
 
@@ -102,22 +208,22 @@ else
         lastFragment = fragment;
     }
 
-    private static (string Path, string? Fragment) SplitLocation(string location)
+    private static (string Path, string? Fragment, string WithoutFragment) SplitLocation(string location)
     {
         int hash = location.IndexOf('#', StringComparison.Ordinal);
         string beforeFragment = hash < 0 ? location : location[..hash];
         string? fragment = hash < 0 ? null : location[(hash + 1)..];
         int query = beforeFragment.IndexOf('?', StringComparison.Ordinal);
 
-        return (query < 0 ? beforeFragment : beforeFragment[..query], fragment);
+        return (query < 0 ? beforeFragment : beforeFragment[..query], fragment, beforeFragment);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // The first interactive render of the root component, which runs before the shell's own (the render queue is first in, first
-        // out from the root), so the shell's first rewrite of the address is already a client-side history write, with nothing awaited in
-        // front of it. A prerender has no after-render, so nothing is asked of a static document.
-        if (firstRender && !interceptionRequested)
+        // The first interactive render of the root component that has the studio in it, which runs before the shell's own (the render
+        // queue is first in, first out from the root), so the shell's first rewrite of the address is already a client-side history write,
+        // with nothing awaited in front of it. A prerender has no after-render, so nothing is asked of a static document.
+        if (admitted is true && !interceptionRequested)
         {
             interceptionRequested = true;
             interceptionOn = true;
@@ -132,6 +238,12 @@ else
                 // enhanced navigation stays, and works, and nothing of the interception's own (force-load, fragment scroll) runs.
                 interceptionOn = false;
             }
+        }
+
+        if (admitted is not true)
+        {
+            // The focus and the scroll are for the page, which is not there: they wait for the render that has it.
+            return;
         }
 
         if (focusLateHeading)
@@ -168,5 +280,8 @@ else
     public void Dispose()
     {
         Navigation.LocationChanged -= OnLocationChanged;
+        AuthenticationState.AuthenticationStateChanged -= OnVisitorChanged;
+        disposal.Cancel();
+        disposal.Dispose();
     }
 }

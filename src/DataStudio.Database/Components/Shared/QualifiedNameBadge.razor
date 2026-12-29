@@ -1,4 +1,4 @@
-@inject Microsoft.JSInterop.IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @*
     A relation's qualified name, shown in the same box as the shell's CopyBadge, with a button that says what it copies: the name. (The shell's badge copies a
@@ -33,7 +33,7 @@
     {
         try
         {
-            copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { Value });
+            copied = await HandOver.CopyTextAsync(Value);
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {

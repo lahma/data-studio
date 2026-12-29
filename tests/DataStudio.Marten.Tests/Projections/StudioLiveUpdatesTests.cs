@@ -118,6 +118,175 @@ public class StudioLiveUpdatesTests
     }
 
     /// <summary>
+    /// A circuit that lost its connection keeps its pages for a while. They read nothing then: nobody is there to read for. When a connection is back they read once the browser has answered over it, which is after the circuit was
+    /// told who is there.
+    /// </summary>
+    [Fact]
+    public async Task A_lost_connection_pauses_the_polling_and_its_return_resumes_it()
+    {
+        var connection = new StudioConnection();
+        await connection.OnConnectionUpAsync(null!, Token);
+        var js = new FakeJsRuntime();
+        await using var updates = new StudioLiveUpdates(js, NullLogger<StudioLiveUpdates>.Instance, DatabaseLiveLogs.For(), connection);
+
+        TaskCompletionSource ticked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await updates.StartAsync(Interval, _ =>
+        {
+            ticked.TrySetResult();
+            return Task.CompletedTask;
+        }, Token);
+
+        await ticked.Task.WaitAsync(Generous, Token);
+
+        await connection.OnConnectionDownAsync(null!, Token);
+        int before = updates.TickCount;
+        await Task.Delay(Window, Token);
+        updates.TickCount.Should().BeLessThanOrEqualTo(before + 1, "only a tick that was already past the check may still end while nobody is connected");
+
+        TaskCompletionSource<bool> isHidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        js.IsHidden = isHidden.Task;
+        js.Calls.Should().NotContain("martenStudio.visibility.isHidden", "the first connection is the one the loop started on");
+        before = updates.TickCount;
+        ticked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await connection.OnConnectionUpAsync(null!, Token);
+        await Task.Delay(Window, Token);
+        updates.TickCount.Should().Be(before, "the browser has not answered yet");
+
+        isHidden.SetResult(false);
+        await ticked.Task.WaitAsync(Generous, Token);
+        js.Calls.Count(static x => x == "martenStudio.visibility.isHidden").Should().Be(1, "each connection is asked once");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_browser_that_could_not_be_asked_after_a_reconnect_is_asked_again(bool itNeverAnswers)
+    {
+        var connection = new StudioConnection();
+        await connection.OnConnectionUpAsync(null!, Token);
+        var js = new FakeJsRuntime();
+        await using var updates = new StudioLiveUpdates(js, NullLogger<StudioLiveUpdates>.Instance, DatabaseLiveLogs.For(), connection) { AnswerLimit = Interval };
+        js.IsHidden = itNeverAnswers ? new TaskCompletionSource<bool>().Task : Task.FromException<bool>(new TaskCanceledException());
+        await connection.OnConnectionDownAsync(null!, Token);
+        TaskCompletionSource ticked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await updates.StartAsync(Interval, _ =>
+        {
+            ticked.TrySetResult();
+            return Task.CompletedTask;
+        }, Token);
+        await connection.OnConnectionUpAsync(null!, Token);
+        await AskedAsync(js);
+        await Task.Delay(Window, Token);
+        ticked.Task.IsCompleted.Should().BeFalse("the browser has not said whether anybody is looking");
+
+        js.IsHidden = Task.FromResult(false);
+
+        await ticked.Task.WaitAsync(Generous, Token);
+    }
+
+    [Fact]
+    public async Task A_tab_that_is_hidden_after_a_reconnect_is_asked_once_and_polls_when_it_is_shown()
+    {
+        var connection = new StudioConnection();
+        await connection.OnConnectionUpAsync(null!, Token);
+        var js = new FakeJsRuntime();
+        await using var updates = new StudioLiveUpdates(js, NullLogger<StudioLiveUpdates>.Instance, DatabaseLiveLogs.For(), connection);
+        js.IsHidden = Task.FromResult(true);
+        await connection.OnConnectionDownAsync(null!, Token);
+        TaskCompletionSource ticked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await updates.StartAsync(Interval, _ =>
+        {
+            ticked.TrySetResult();
+            return Task.CompletedTask;
+        }, Token);
+        await connection.OnConnectionUpAsync(null!, Token);
+        await AskedAsync(js);
+        await Task.Delay(Window, Token);
+        ticked.Task.IsCompleted.Should().BeFalse("nobody is looking");
+        js.Calls.Count(static x => x == "martenStudio.visibility.isHidden").Should().Be(1, "the browser says itself when the tab is shown");
+
+        updates.OnVisibilityChanged(isHidden: false);
+
+        await ticked.Task.WaitAsync(Generous, Token);
+    }
+
+    /// <summary>The answer and the browser's own news of the tab reach the studio on two threads, and a question may run into its limit long after a later one was answered.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task An_answer_does_not_replace_what_was_heard_since_the_question(bool itAnswers, bool theVisitorActs)
+    {
+        var js = new FakeJsRuntime();
+        await using var updates = new StudioLiveUpdates(js, NullLogger<StudioLiveUpdates>.Instance, DatabaseLiveLogs.For()) { AnswerLimit = itAnswers ? Generous : Window };
+        TaskCompletionSource<bool> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        js.IsHidden = answer.Task;
+        Task<bool> question = updates.ReadIsHiddenAsync(Token);
+
+        if (theVisitorActs)
+        {
+            updates.TakeAsShown();
+        }
+        else
+        {
+            updates.OnVisibilityChanged(isHidden: false);
+        }
+
+        if (itAnswers)
+        {
+            answer.SetResult(true);
+        }
+
+        (await question.WaitAsync(Generous, Token)).Should().BeFalse();
+        updates.IsHidden.Should().BeFalse("the tab was shown after the question was asked");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Of_two_questions_the_answer_to_the_newer_one_counts(bool theNewerIsAnsweredFirst)
+    {
+        var js = new FakeJsRuntime();
+        await using var updates = new StudioLiveUpdates(js, NullLogger<StudioLiveUpdates>.Instance, DatabaseLiveLogs.For());
+        TaskCompletionSource<bool> toTheOlder = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> toTheNewer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        js.IsHidden = toTheOlder.Task;
+        Task<bool> older = updates.ReadIsHiddenAsync(Token);
+        js.IsHidden = toTheNewer.Task;
+        Task<bool> newer = updates.ReadIsHiddenAsync(Token);
+
+        if (theNewerIsAnsweredFirst)
+        {
+            toTheNewer.SetResult(false);
+            await newer.WaitAsync(Generous, Token);
+            toTheOlder.SetResult(true);
+            await older.WaitAsync(Generous, Token);
+        }
+        else
+        {
+            toTheOlder.SetResult(true);
+            await older.WaitAsync(Generous, Token);
+            toTheNewer.SetResult(false);
+            await newer.WaitAsync(Generous, Token);
+        }
+
+        updates.IsHidden.Should().BeFalse();
+    }
+
+    private static async Task AskedAsync(FakeJsRuntime js)
+    {
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(Generous);
+
+        while (!js.Calls.Contains("martenStudio.visibility.isHidden"))
+        {
+            await Task.Delay(5, limit.Token);
+        }
+    }
+
+    /// <summary>
     /// A tick that throws is a value, not an unhandled exception: it is kept, it is reported, and the
     /// loop carries on so that a database which comes back is rendered by the next tick.
     /// </summary>

@@ -36,6 +36,7 @@
   <ItemGroup>
     <Using Include="DataStudio.Tests.Browser" />
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Support/EveryoneIsAdmitted.cs" Link="Support/Linked/EveryoneIsAdmitted.cs" />
     <Compile Include="../Shared/Browser/**/*.cs" Link="Browser/Shared/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 

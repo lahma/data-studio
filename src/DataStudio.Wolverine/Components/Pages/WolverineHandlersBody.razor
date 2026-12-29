@@ -384,7 +384,17 @@
         try
         {
             error = null;
-            page = Handlers.Read(filter);
+
+            WolverineHandlersFilter asked = filter;
+            WolverineHandlersPage? read = await Handlers.ReadAsync(asked, CancellationToken.None);
+
+            // Another address is being read by now, or the router is taking this page away.
+            if (read is null || disposed || asked != filter)
+            {
+                return;
+            }
+
+            page = read;
 
             // Wolverine's own endpoints are folded away unless asked for: when one of them is what needs attention, the table opens with them in it, so that the summary's count has a row to point at.
             if (page.SystemNeedsAttention)

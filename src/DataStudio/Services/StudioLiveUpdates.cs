@@ -4,8 +4,8 @@ using Microsoft.JSInterop;
 namespace DataStudio.Services;
 
 /// <summary>
-/// One page's polling loop: a timer that stops while the tab is hidden and is cancelled when the page
-/// goes away.
+/// One page's polling loop: a timer that stops while the tab is hidden or the circuit has no connection, and is
+/// cancelled when the page goes away.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -32,7 +32,9 @@ namespace DataStudio.Services;
 /// </code>
 /// <para>
 /// Three things it does that a bare <see cref="PeriodicTimer" /> in a component does not. It pauses on a
-/// hidden tab, so a studio left open in a background tab stops querying entirely. It never lets a tick
+/// hidden tab, so a studio left open in a background tab stops querying entirely, and while the circuit's connection is
+/// down (<see cref="StudioConnection" />), so what is read is read for a visitor who is there; when it is back, the browser is asked
+/// whether the tab is hidden before anything is read, because a change of that while it was away never arrived. It never lets a tick
 /// escape as an unobserved exception - the callback's failure is handed to <see cref="Failed" /> and kept
 /// on <see cref="LastError" />, which is what lets a page render "could not refresh" instead of dying
 /// (AGENTS.md hard rule 6 - there is no <c>async void</c> anywhere in this file). And it disposes its
@@ -49,6 +51,7 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
     private readonly IJSRuntime jsRuntime;
     private readonly ILogger<StudioLiveUpdates> logger;
     private readonly StudioLiveLog log;
+    private readonly StudioConnection? connection;
 
     /// <summary>
     /// What the browser-side watcher list is keyed on for this instance.
@@ -69,21 +72,29 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
     private readonly object raiseGate = new();
     private Task raised = Task.CompletedTask;
     private volatile bool hidden;
+
+    /// <summary>Numbers what is heard of the tab and the questions about it, in one sequence and under <see cref="raiseGate" />: an answer counts only when nothing newer than its question was heard.</summary>
+    private int sequence;
+
+    private int newestHeard;
     private volatile bool disposed;
 
     /// <remarks>
-    /// <paramref name="log" /> is the module's words for the two lines the loop logs: the container's own, from the module that registered the shell.
+    /// <paramref name="log" /> is the module's words for the two lines the loop logs: the container's own, from the module that registered the shell. Without a
+    /// <paramref name="connection" /> the loop takes it as there.
     /// </remarks>
     public StudioLiveUpdates(
         IJSRuntime jsRuntime,
         ILogger<StudioLiveUpdates> logger,
-        StudioLiveLog log)
+        StudioLiveLog log,
+        StudioConnection? connection = null)
     {
         ArgumentNullException.ThrowIfNull(log);
 
         this.jsRuntime = jsRuntime;
         this.logger = logger;
         this.log = log;
+        this.connection = connection;
     }
 
     /// <summary>
@@ -175,6 +186,9 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
         cancellation = source;
         CancellationToken token = source.Token;
 
+        // Before the browser is asked: a connection that replaces this one from here on is a new one to the loop.
+        int startedOver = connection?.Connections ?? 0;
+
         await WatchVisibilityAsync(cancellationToken);
 
         if (disposed)
@@ -184,7 +198,7 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
             return;
         }
 
-        loop = RunAsync(interval, token);
+        loop = RunAsync(interval, startedOver, token);
     }
 
     /// <summary>
@@ -199,19 +213,29 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
     [JSInvokable]
     public void OnVisibilityChanged(bool isHidden)
     {
-        bool changed;
-
         lock (raiseGate)
         {
-            changed = hidden != isHidden;
-            hidden = isHidden;
+            Hear(isHidden, ++sequence);
+        }
+    }
 
-            if (changed && !disposed && VisibilityChanged is not null)
-            {
-                // Chained, so that two quick changes reach the handlers in the order they happened; the chain never faults (the raise catches).
-                Task previous = raised;
-                raised = Task.Run(() => RaiseVisibilityChangedAsync(previous, isHidden));
-            }
+    /// <summary>Takes what was heard as the state, unless something newer was heard. Called under <see cref="raiseGate" />.</summary>
+    private void Hear(bool isHidden, int number)
+    {
+        if (number < newestHeard)
+        {
+            return;
+        }
+
+        newestHeard = number;
+        bool changed = hidden != isHidden;
+        hidden = isHidden;
+
+        if (changed && !disposed && VisibilityChanged is not null)
+        {
+            // Chained, so that two quick changes reach the handlers in the order they happened; the chain never faults (the raise catches).
+            Task previous = raised;
+            raised = Task.Run(() => RaiseVisibilityChangedAsync(previous, isHidden));
         }
     }
 
@@ -225,6 +249,7 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
     {
         lock (raiseGate)
         {
+            newestHeard = ++sequence;
             hidden = false;
         }
     }
@@ -232,25 +257,52 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
     /// <summary>
     /// Asks the browser now whether the tab is hidden, and takes the answer as the state (raising <see cref="VisibilityChanged" /> if it differs from the last one
     /// heard). What a page calls after its connection returned, when it may have missed a change while the circuit was down. If the browser cannot be asked the tab
-    /// is taken as hidden - the answer that does nothing - and the next change the browser sends corrects it.
+    /// is taken as hidden - the answer that does nothing - and the next change the browser sends corrects it. One that does not answer within
+    /// <see cref="AnswerLimit" /> could not be asked. What was heard of the tab since it was asked stands: an older answer does not replace it.
     /// </summary>
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>Whether the tab is hidden.</returns>
     public async Task<bool> ReadIsHiddenAsync(CancellationToken cancellationToken = default)
     {
-        bool now;
+        await AskIsHiddenAsync(cancellationToken);
+        return hidden;
+    }
+
+    /// <summary>How long a question to the browser waits. A connection that dies with a question under way never answers it.</summary>
+    internal TimeSpan AnswerLimit { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>What <see cref="ReadIsHiddenAsync" /> does. The result is whether the browser answered.</summary>
+    private async Task<bool> AskIsHiddenAsync(CancellationToken cancellationToken)
+    {
+        bool answered;
+        bool answer;
+        int asked;
+
+        lock (raiseGate)
+        {
+            asked = ++sequence;
+        }
+
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(AnswerLimit);
 
         try
         {
-            now = await jsRuntime.InvokeAsync<bool>("martenStudio.visibility.isHidden", cancellationToken);
+            answer = await jsRuntime.InvokeAsync<bool>("martenStudio.visibility.isHidden", limit.Token);
+            answered = true;
         }
         catch (Exception exception) when (IsInteropUnavailable(exception))
         {
-            now = true;
+            answer = true;
+            answered = false;
         }
 
-        OnVisibilityChanged(now);
-        return now;
+        lock (raiseGate)
+        {
+            Hear(answer, asked);
+        }
+
+        return answered;
     }
 
     /// <summary>
@@ -308,7 +360,7 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
         cancellation = null;
     }
 
-    private async Task RunAsync(TimeSpan interval, CancellationToken cancellationToken)
+    private async Task RunAsync(TimeSpan interval, int answeredOver, CancellationToken cancellationToken)
     {
         // Yield first, so StartAsync returns to the renderer before the first tick runs: a page must
         // never wait on its own polling loop.
@@ -320,6 +372,23 @@ internal sealed class StudioLiveUpdates : IAsyncDisposable
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
+                if (connection is { IsDown: true })
+                {
+                    // Nobody is there. The first tick after the connection comes back is a full refresh, as for a hidden tab.
+                    continue;
+                }
+
+                if (connection is { Connections: var connections } && connections != answeredOver)
+                {
+                    // A new connection: the browser's answer also says that the circuit has been told who is at the other end (StudioConnection). Without an answer the next tick asks again.
+                    if (!await AskIsHiddenAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        continue;
+                    }
+
+                    answeredOver = connections;
+                }
+
                 if (hidden)
                 {
                     // Nobody is looking. The next tick after the tab comes back is a full refresh, which

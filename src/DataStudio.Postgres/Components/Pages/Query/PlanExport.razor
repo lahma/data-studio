@@ -3,14 +3,13 @@
 @using DataStudio.Postgres.Services.Query
 @using DataStudio.Postgres.Services.Settings
 @implements IDisposable
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 @inject IStudioSettings Settings
 
 @*
     X3 (issue #28): the plan as Postgres printed it, and ways out of the page with it - Copy JSON, Copy as Markdown (the summary and
     the node table, as GitHub tables, for a pull request or an issue) and Download plan.json. The Markdown is PlanTable.Markdown's;
-    the clipboard and the download are studio.js's own helpers (martenStudio.clipboard.copyText and martenStudio.download.text),
-    the ones the Health page's Snapshot menu uses.
+    the clipboard and the download are the shell's (StudioHandOver), as for the Health page's Snapshot menu.
 
     Every call is guarded by StudioLiveUpdates.IsInteropUnavailable (hard rule 15): a tab that closed between the click and the call
     is not an error anybody can act on. A copy or a download the browser refuses is said on screen, in a polite live region.
@@ -134,7 +133,7 @@ else if (Json is { Length: > 0 } || Text is { Length: > 0 })
     {
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", lifetime.Token, new object?[] { text });
+            bool copied = await HandOver.CopyTextAsync(text, lifetime.Token);
             message = copied ? done : "The browser did not allow the copy.";
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
@@ -160,7 +159,7 @@ else if (Json is { Length: > 0 } || Text is { Length: > 0 })
     {
         try
         {
-            bool saved = await JsRuntime.InvokeAsync<bool>("martenStudio.download.text", lifetime.Token, fileName, mediaType, content);
+            bool saved = await HandOver.SaveTextAsync(fileName, mediaType, content, lifetime.Token);
             message = saved ? "Saved " + fileName + "." : "The browser did not save the file.";
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))

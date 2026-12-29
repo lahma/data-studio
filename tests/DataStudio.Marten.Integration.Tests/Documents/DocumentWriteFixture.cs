@@ -108,7 +108,7 @@ public abstract class DocumentWriteFixture(PostgresFixture postgres) : IAsyncLif
         var stores = registry ?? throw new InvalidOperationException("The registry is only there when Docker is.");
 
         var settings = MartenSettings.Of(wrapped);
-        var authorization = new StudioAuthorization(settings, MartenDescriptor.Instance, Authorization, Users, NullLogger<StudioAuthorization>.Instance);
+        var authorization = new StudioAuthorization(settings, MartenDescriptor.Instance, Authorization, Users, new DataStudio.Marten.Tests.Support.EveryoneIsAdmitted(), NullLogger<StudioAuthorization>.Instance);
         var tenants = new TenantDiscovery(wrapped, NullLogger<TenantDiscovery>.Instance);
 
         // The registry scans the collection the store was registered in and resolves from the provider
@@ -122,7 +122,7 @@ public abstract class DocumentWriteFixture(PostgresFixture postgres) : IAsyncLif
         var catalog = new StudioScopeCatalog(sources, authorization, NullLogger<StudioScopeCatalog>.Instance);
 
         var state = new StudioState(catalog, NullLogger<StudioState>.Instance);
-        var audit = new StudioActionLog(new StudioActivity(Ring, Users, []), Logs.CreateLogger<StudioActionLog>(), Users, state, MartenDescriptor.Instance, settings);
+        var audit = new StudioActionLog(new StudioActivity(Ring, Users, new DataStudio.Marten.Tests.Support.EveryoneIsAdmitted(), []), Logs.CreateLogger<StudioActionLog>(), Users, state, MartenDescriptor.Instance, settings);
 
         return new DocumentWriteService(
             new StudioCapabilityGuard(settings),

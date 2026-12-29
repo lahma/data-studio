@@ -247,9 +247,9 @@ The shell's are `DataStudioOptions`, set in `AddDataStudio(studio => ...)`:
 | `Path` | `/studio` | Where the studio is mounted. A plain rooted URL path. `MapDataStudio(pattern)` overrides it. Each module's pages are under its own segment below it. |
 | `Title` | `Data Studio` | Browser tab and sidebar heading. |
 | `ApplicationPath` | `null` | Where the header's "Back to application" link goes; no link when `null`. A path that starts with a single `/` (`/`, `/app`; a host behind `UsePathBase` includes its base, `/myapp/`) or an absolute `http` or `https` URL without user information, used exactly as written and never re-rooted under the studio's mount path. Anything else fails startup. |
-| `AuthorizationPolicy` | `null` | Policy applied to every studio endpoint - the front page, Activity, every module's pages, the circuit and the static assets. |
+| `AuthorizationPolicy` | `null` | Policy applied to every studio endpoint - the front page, Activity, every module's pages, the circuit and the static assets - and asked in the circuit too ([what it is given there](authorization.md#the-policy-in-the-circuit)). |
 | `ReadOnly` | `false` | Master switch: every module's capabilities off, mutating controls not rendered, services refuse. A module has a switch of its own that turns only its own capabilities off. |
-| `RefreshInterval` | 5 seconds | How often live pages poll. Paused while the tab is hidden. 1 second … 5 minutes. |
+| `RefreshInterval` | 5 seconds | How often live pages poll. Paused while the tab is hidden or the browser is not connected. 1 second … 5 minutes. |
 
 The Marten module's are every property of `MartenOptions`, set in `.AddMarten(marten => ...)`; the Postgres module's
 (`PostgresOptions`), the SQLite module's (`SqliteOptions`), the Firebird module's (`FirebirdOptions`), the Fisher module's (`FisherOptions`) and the Kafka module's (`KafkaOptions`) are in [postgres.md](postgres.md),
@@ -382,5 +382,6 @@ tenant, because there is nothing to filter on and hiding it would hide something
   discovered from `IDocumentType.DocumentType` at run time; a trimmer told it may cut has no way to see
   either. An application that publishes trimmed or native AOT does so without the studio.
 - **There is no "integrate into my own Blazor app" mode.** The studio maps its own
-  `MapRazorComponents<DataStudioApp>()` root and re-roots it. Adding its pages to your own router is
-  not supported.
+  `MapRazorComponents<DataStudioApp>()` root and re-roots it, and only its own router draws its pages. A router of
+  your own that is given the studio's assemblies (`AdditionalAssemblies`) finds their addresses and draws an empty page
+  there, for every visitor: leave them out, so that it answers *not found*.

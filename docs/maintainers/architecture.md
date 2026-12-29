@@ -15,6 +15,11 @@ cut has no way to see either.
 
 **D10 — No SignalR hub.** Pages poll with a `PeriodicTimer` at `DataStudioOptions.RefreshInterval`, paused on hidden
 tabs, through a single-flight snapshot cache so that N circuits cost one query per interval rather than N.
+A circuit without a connection pauses them too (`StudioConnection`, the shell's `CircuitHandler`, a flag that `StudioLiveUpdates`
+reads before each tick): nobody is there to read for, and what a page drew meanwhile would be shown before the policy that opens
+the studio was asked again (D5). After a connection returned, the loop asks the browser whether the tab is hidden before it reads
+again; the answer comes after the framework has named the visitor. A page that reads on its own uses that loop, or a handler of its
+own as the live tail does (D46).
 Where the daemon is hosted in this process, a lazy observer on `ShardStateTracker` gives sub-second
 projection state without any of that. The convention builder carries no hub slot; adding a hub would add a host-visible
 endpoint for a feature that polling covers. The projections screen keeps no
@@ -57,7 +62,10 @@ Endpoint display names keep the
 compile-time template, so no log or diagnostic text is ever built from one. A 1.x address (`{mount}/documents`, `{mount}/health`)
 matches nothing and is a 404; there is no redirect (D49). This is ~250 lines of genuinely fiddly engineering that already works in production
 somewhere; rewriting it would be the single most likely way to ship something that renders locally and
-404s behind a path base. There is no "integrate into the host's own Blazor app" mode.
+404s behind a path base. There is no "integrate into the host's own Blazor app" mode: every page names, in the `_Imports.razor` of its
+assembly's `Components/Pages/`, a layout that draws nothing (`ForeignRouterLayout`), so a router the host gave the assembly to matches the
+address and creates no page. Only `StudioRoutes` draws a page, in `StudioLayout`, without looking at the layout it names.
+`PageAnatomyTests` finds a page that names no such layout, and `ForeignRouterTests` runs a host's router over the pages.
 
 ## D12
 

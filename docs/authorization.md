@@ -10,7 +10,7 @@ nobody.
 1. **`DataStudioOptions.AuthorizationPolicy`** - *who gets in*. Applied to every studio endpoint, whatever the module: the
    front page, Activity, every module's pages, the Blazor circuit, the static assets and the forward of your own
    `_framework` files. `RequireAuthorization()` on the builder `MapDataStudio()` returns does the same job, and covers the
-   pages, the circuit and that forward.
+   pages, the circuit and that forward. However you state it, it is asked again [in the circuit](#the-policy-in-the-circuit).
 2. **A module's resource policy** - *which store, database, source, cluster or tenant*. Resource-based, evaluated against the
    module's own resource and asked on **every** data call rather than only at a scope selector:
    `MartenOptions.StoreAuthorizationPolicy` against a `MartenStoreResource`, `PostgresOptions.SourceAuthorizationPolicy`
@@ -62,6 +62,41 @@ other libraries your application references, for example a library's JS initiali
 `RequireAuthorization()` or `AllowAnonymous()` on the mapping and your `FallbackPolicy` govern them exactly as they govern the
 page that imports those files. They also never serve more than your own root would: a root endpoint that refuses the visitor,
 or does not answer GET, is a 404 under the mount, so a library that puts its own assets behind a policy stays behind it.
+
+### The policy in the circuit
+
+A Blazor circuit outlives the request that opened it, so the policy that opens the studio is also asked inside the circuit: when
+it starts, before anything of the studio is created, and again whenever the circuit's visitor is named anew - at a reconnect, or
+when your `AuthenticationStateProvider` reports a change. It is the policy the studio's endpoints carry, however you stated it:
+the option, `RequireAuthorization()` on the mapping or on a group above it, or your `FallbackPolicy`. `AllowAnonymous()` on the
+mapping admits everyone there too, and where nothing is stated nobody is admitted. A visitor who is not admitted sees *Not
+authorized* and a link that loads the page again as a request, which your sign-in answers. The services the pages read and act
+through are held to the same answer, before they ask a policy of the module's own.
+
+There is no request in a circuit, so the policy is asked with less than the middleware gives it. A policy on roles, claims or a
+signed-in user needs nothing more, as long as the circuit knows the user. In detail:
+
+- **The visitor is whoever your `AuthenticationStateProvider` names.** The one ASP.NET Core registers names the user of the request
+  that opened the circuit, and so does one derived from `ServerAuthenticationStateProvider` or
+  `RevalidatingServerAuthenticationStateProvider`. One of your own that starts with nobody signed in, as one that reads a token from
+  the browser's storage does, names nobody in the studio's circuit, and the policy admits nobody: have it take the user it is given
+  through `IHostEnvironmentAuthenticationStateProvider`.
+- **A handler gets no resource.** The middleware passes the `HttpContext` as `context.Resource`; in the circuit it is `null`. A
+  policy that needs the request (its address, a header, a route value) therefore admits nobody: the page answers 200 and says *Not
+  authorized*, for every visitor. Decide such a thing in the pipeline or with a policy on a group in front of the studio that
+  turns it into a claim, and let the studio's policy ask for the claim. `IHttpContextAccessor` is not a way around it: what it
+  returns in a circuit is not something to rely on.
+- **The policy's authentication schemes are not run.** The visitor is the circuit's. In a circuit that the studio opened, that is
+  whoever the policy's schemes signed in, because the request that opens the circuit is authorized too, so a studio with a scheme
+  of its own works. In a circuit that a page of your own Blazor app opened, before an enhanced navigation went to the studio, it is
+  your default scheme's user, whom the policy does not admit: *Load the page again* gives the studio its own circuit. A link to the
+  studio with `data-enhance-nav="false"` does that from the start.
+- **A handler that waits redraws the page.** While an answer is awaited nothing of the studio is there, so after a reconnect the
+  page is created again, with what its address says and without what was typed in it. A policy that answers at once, as one on
+  roles and claims does, leaves the page as it was.
+
+The policy is asked one question at a time in a circuit, so a handler may use a scoped `DbContext`. A policy that throws has
+admitted nobody, the exception is in your log as event 9233, and the next page or action asks it again.
 
 ### Resource-based authorization
 

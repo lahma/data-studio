@@ -1,3 +1,4 @@
+using DataStudio.Marten.Tests.Support;
 using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
 
@@ -16,12 +17,16 @@ public class WolverineHandlersServiceTests
         [FakeHandlerParts.Endpoint("local://orders"), FakeHandlerParts.Endpoint("local://replies", system: true)],
         ["Orders", "Billing"]);
 
-    private static WolverineHandlersService Service(WolverineHandlersSnapshot? snapshot = null, WolverineAgentsSnapshot? agents = null, TimeProvider? clock = null) => new(new FakeHandlerParts(snapshot ?? Snapshot()), new FakeAgentParts(agents), clock);
+    private static WolverineHandlersService Service(WolverineHandlersSnapshot? snapshot = null, WolverineAgentsSnapshot? agents = null, TimeProvider? clock = null, EveryoneIsAdmitted? admission = null) =>
+        new(admission ?? new EveryoneIsAdmitted(), new FakeHandlerParts(snapshot ?? Snapshot()), new FakeAgentParts(agents), clock);
+
+    private static async Task<WolverineHandlersPage> ReadAsync(WolverineHandlersService service, WolverineHandlersFilter? filter = null) =>
+        (await service.ReadAsync(filter ?? new WolverineHandlersFilter(), TestContext.Current.CancellationToken)).Should().NotBeNull().And.BeOfType<WolverineHandlersPage>().Which;
 
     [Fact]
-    public void Every_chain_is_listed_by_message_type_then_handler_and_endpoints_by_address()
+    public async Task Every_chain_is_listed_by_message_type_then_handler_and_endpoints_by_address()
     {
-        WolverineHandlersPage page = Service().Read(new WolverineHandlersFilter());
+        WolverineHandlersPage page = await ReadAsync(Service());
 
         page.Chains.Select(static x => (x.MessageType, x.Handlers[0].HandlerType)).Should().Equal(
             ("Billing.Charge", "Billing.AuditHandler"),
@@ -40,9 +45,9 @@ public class WolverineHandlersServiceTests
     [InlineData(null, "auditHandler", 1)]
     [InlineData("charge", "audit", 1)]
     [InlineData("nothing", null, 0)]
-    public void A_filter_keeps_the_chains_whose_names_contain_its_text_ignoring_case(string? message, string? handler, int expected)
+    public async Task A_filter_keeps_the_chains_whose_names_contain_its_text_ignoring_case(string? message, string? handler, int expected)
     {
-        WolverineHandlersPage page = Service().Read(new WolverineHandlersFilter { MessageType = message, HandlerType = handler });
+        WolverineHandlersPage page = await ReadAsync(Service(), new WolverineHandlersFilter { MessageType = message, HandlerType = handler });
 
         page.Chains.Should().HaveCount(expected);
         page.TotalChains.Should().Be(4, "the total is before the filter, so that a filter that matches nothing is not taken for a host with no handler");
@@ -50,19 +55,32 @@ public class WolverineHandlersServiceTests
     }
 
     [Fact]
-    public void A_host_with_no_chain_has_no_handlers_and_its_searched_assemblies()
+    public async Task A_host_with_no_chain_has_no_handlers_and_its_searched_assemblies()
     {
-        WolverineHandlersPage page = Service(new WolverineHandlersSnapshot([], [], ["Orders.Api"])).Read(new WolverineHandlersFilter());
+        WolverineHandlersPage page = await ReadAsync(Service(new WolverineHandlersSnapshot([], [], ["Orders.Api"])));
 
         (page.NoHandlers, page.Chains.Count).Should().Be((true, 0));
         page.SearchedAssemblies.Should().Equal("Orders.Api");
     }
 
     [Fact]
-    public void The_count_of_http_endpoints_travels_with_the_page()
+    public async Task The_count_of_http_endpoints_travels_with_the_page()
     {
-        Service(new WolverineHandlersSnapshot([], [], ["Orders.Api"], 5)).Read(new WolverineHandlersFilter()).HttpEndpoints.Should().Be(5);
-        Service(new WolverineHandlersSnapshot([], [], [])).Read(new WolverineHandlersFilter()).HttpEndpoints.Should().Be(0);
+        (await ReadAsync(Service(new WolverineHandlersSnapshot([], [], ["Orders.Api"], 5)))).HttpEndpoints.Should().Be(5);
+        (await ReadAsync(Service(new WolverineHandlersSnapshot([], [], [])))).HttpEndpoints.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_visitor_who_is_not_admitted_any_more_reads_no_handlers_and_no_agents()
+    {
+        EveryoneIsAdmitted admission = new();
+        WolverineHandlersService service = Service(agents: new WolverineAgentsSnapshot([new WolverineSendingAgentInfo("local://orders", true, true)], []), admission: admission);
+        (await service.LatchedDurableSendersAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+
+        admission.StillAdmitted = false;
+
+        (await service.ReadAsync(new WolverineHandlersFilter(), TestContext.Current.CancellationToken)).Should().BeNull();
+        (await service.LatchedDurableSendersAsync(TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
     [Theory]
@@ -87,12 +105,12 @@ public class WolverineHandlersServiceTests
     private const string SecretAddress = "https://hooks.example.com/services/T0000000000000000000/B000000000000000000/secretsecretsecret1234";
 
     [Fact]
-    public void An_endpoint_takes_this_nodes_sender_and_listener_by_its_address_and_one_this_node_has_no_agent_for_takes_none()
+    public async Task An_endpoint_takes_this_nodes_sender_and_listener_by_its_address_and_one_this_node_has_no_agent_for_takes_none()
     {
         WolverineSendingAgentInfo latched = new("local://orders", true, true);
         WolverineListenerInfo paused = new("local://orders", WolverineListenerStatus.Paused, 4, Now.AddMinutes(-1), false);
 
-        WolverineHandlersPage page = Service(agents: new WolverineAgentsSnapshot([latched], [paused]), clock: new FixedTimeProvider(Now)).Read(new WolverineHandlersFilter());
+        WolverineHandlersPage page = await ReadAsync(Service(agents: new WolverineAgentsSnapshot([latched], [paused]), clock: new FixedTimeProvider(Now)));
 
         page.Endpoints.Single(static x => x.Uri == "local://orders").Sender.Should().Be(latched);
         page.Endpoints.Single(static x => x.Uri == "local://orders").Listener.Should().Be(paused);
@@ -104,13 +122,13 @@ public class WolverineHandlersServiceTests
     }
 
     [Fact]
-    public void An_address_is_matched_raw_and_only_the_cleaned_address_stays_in_the_model_and_a_latched_sender_wins_over_one_that_is_not()
+    public async Task An_address_is_matched_raw_and_only_the_cleaned_address_stays_in_the_model_and_a_latched_sender_wins_over_one_that_is_not()
     {
         WolverineHandlersSnapshot snapshot = new([], [FakeHandlerParts.Endpoint(SecretAddress)], []);
 
-        WolverineHandlersPage page = Service(
+        WolverineHandlersPage page = await ReadAsync(Service(
             snapshot,
-            new WolverineAgentsSnapshot([new WolverineSendingAgentInfo(SecretAddress, false, false), new WolverineSendingAgentInfo(SecretAddress.ToUpperInvariant(), true, false)], [new WolverineListenerInfo(SecretAddress, WolverineListenerStatus.Accepting, 0, null, false)])).Read(new WolverineHandlersFilter());
+            new WolverineAgentsSnapshot([new WolverineSendingAgentInfo(SecretAddress, false, false), new WolverineSendingAgentInfo(SecretAddress.ToUpperInvariant(), true, false)], [new WolverineListenerInfo(SecretAddress, WolverineListenerStatus.Accepting, 0, null, false)])));
 
         WolverineEndpointInfo row = page.Endpoints.Should().ContainSingle().Which;
         row.Sender.Should().NotBeNull().And.Match<WolverineSendingAgentInfo>(static x => x.Latched);
@@ -123,13 +141,13 @@ public class WolverineHandlersServiceTests
     }
 
     [Fact]
-    public void An_agent_whose_address_matches_no_endpoint_has_a_row_of_its_own_with_its_cleaned_address_its_state_and_no_name_and_both_pages_count_it()
+    public async Task An_agent_whose_address_matches_no_endpoint_has_a_row_of_its_own_with_its_cleaned_address_its_state_and_no_name_and_both_pages_count_it()
     {
         WolverineAgentsSnapshot node = new(
             [new WolverineSendingAgentInfo(SecretAddress, true, true), new WolverineSendingAgentInfo("kafka://topic/orphan", false, true)],
             [new WolverineListenerInfo("kafka://topic/orphan", WolverineListenerStatus.TooBusy, 5, null, false), new WolverineListenerInfo("kafka://topic/lonely", WolverineListenerStatus.Paused, 0, null, false)]);
 
-        WolverineHandlersPage page = Service(agents: node).Read(new WolverineHandlersFilter());
+        WolverineHandlersPage page = await ReadAsync(Service(agents: node));
 
         page.Endpoints.Select(static x => x.Uri).Should().Equal("local://orders", "local://replies");
         page.AgentRows.Select(static x => x.Uri).Should().Equal(WolverineDisplay.Address(SecretAddress), "kafka://topic/orphan", "kafka://topic/lonely");
@@ -146,15 +164,15 @@ public class WolverineHandlersServiceTests
     }
 
     [Fact]
-    public void A_listener_that_needs_attention_on_wolverines_own_endpoint_says_so_and_a_paused_or_stopped_one_does_not()
+    public async Task A_listener_that_needs_attention_on_wolverines_own_endpoint_says_so_and_a_paused_or_stopped_one_does_not()
     {
         WolverineAgentsSnapshot busy = new([], [new WolverineListenerInfo("local://replies", WolverineListenerStatus.TooBusy, 0, null, false)]);
 
-        (Service(agents: busy).Read(new WolverineHandlersFilter()).SystemNeedsAttention).Should().BeTrue();
+        (await ReadAsync(Service(agents: busy))).SystemNeedsAttention.Should().BeTrue();
 
         foreach (WolverineListenerStatus calm in new[] { WolverineListenerStatus.Accepting, WolverineListenerStatus.Paused, WolverineListenerStatus.Stopped, WolverineListenerStatus.Unknown })
         {
-            WolverineHandlersPage page = Service(agents: new WolverineAgentsSnapshot([], [new WolverineListenerInfo("local://replies", calm, 0, null, false)])).Read(new WolverineHandlersFilter());
+            WolverineHandlersPage page = await ReadAsync(Service(agents: new WolverineAgentsSnapshot([], [new WolverineListenerInfo("local://replies", calm, 0, null, false)])));
 
             page.NeedsAttention.Should().BeFalse(calm.ToString());
         }

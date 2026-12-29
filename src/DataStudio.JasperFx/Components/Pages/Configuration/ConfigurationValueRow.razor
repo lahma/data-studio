@@ -1,4 +1,4 @@
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @*
     One configured value, the member it came from, and a copy button. The member name is the reason this
@@ -72,7 +72,7 @@
     {
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { Value });
+            bool copied = await HandOver.CopyTextAsync(Value);
             label = copied ? "Copied" : "Failed";
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))

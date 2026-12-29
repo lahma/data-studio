@@ -1,5 +1,5 @@
 @implements IDisposable
-@inject Microsoft.JSInterop.IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @* An icon-only copy, for beside a value that is already on screen.
 
@@ -63,7 +63,7 @@
 
         try
         {
-            worked = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { Value });
+            worked = await HandOver.CopyTextAsync(Value);
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {

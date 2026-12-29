@@ -160,6 +160,8 @@ public class LogLevelsTests
             "A hand-migrated mt_streams no Marten schema can have; once is enough, not once per page of streams."),
         ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9219 TenantDiscoveryFailed"] = (Verdict.Throttled,
             "Tenant discovery failed; the header asks on every scope change in every circuit."),
+        ["src/DataStudio/Services/StudioAdmission.cs : 9233 OpeningPolicyFailed"] = (Verdict.VisitorAction,
+            "The policy that opens the studio threw while it was asked in a circuit: once per page load, reconnect or change of visitor, never polled, and the page says that the visitor is not authorized."),
         ["src/DataStudio/Services/ShellLiveLog.cs : 9220 LiveUpdateHandlerFailed"] = (Verdict.Throttled,
             "A page's own refresh-failure handler threw: a studio bug, on a loop that runs every RefreshInterval. The one declaration of 9220: the shell's own throttle names its level, or the database module's, which writes the same event."),
         ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9221 TenantPolicyFailed"] = (Verdict.Throttled,

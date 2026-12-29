@@ -3,6 +3,7 @@
 @using DataStudio.Components.Json
 @using DataStudio.Services.Json
 @inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @*
     The JSON viewer. It renders a flat list of visible rows out of an immutable node array, keyed by node
@@ -854,7 +855,7 @@
         var copied = false;
         try
         {
-            copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
+            copied = await HandOver.CopyTextAsync(text);
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {

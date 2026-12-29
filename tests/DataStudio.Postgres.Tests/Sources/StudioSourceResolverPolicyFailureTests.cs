@@ -96,6 +96,7 @@ public class StudioSourceResolverPolicyFailureTests
             PostgresDescriptor.Instance,
             policies,
             new TestAuthenticationStateProvider(),
+            new EveryoneIsAdmitted(),
             NullLogger<StudioAuthorization>.Instance);
 
         CountingSource source = new();

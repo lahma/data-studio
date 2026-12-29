@@ -1,4 +1,4 @@
-@inject Microsoft.JSInterop.IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 <span class="ms-copy-badge" title="@FullKey">
     <span class="ms-copy-badge-value">@FullKey</span>
@@ -45,7 +45,7 @@
     {
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { FullKey });
+            bool copied = await HandOver.CopyTextAsync(FullKey);
             _copied = copied;
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))

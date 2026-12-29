@@ -91,7 +91,7 @@ public class DocumentWriteServiceTests
         var state = new StudioState(catalog, NullLogger<StudioState>.Instance);
 
         var ring = new StudioActionLogService();
-        var audit = new StudioActionLog(new StudioActivity(ring, users, []), factory.CreateLogger<StudioActionLog>(), users, state, MartenDescriptor.Instance, MartenSettings.Of(wrapped));
+        var audit = new StudioActionLog(new StudioActivity(ring, users, new EveryoneIsAdmitted(), []), factory.CreateLogger<StudioActionLog>(), users, state, MartenDescriptor.Instance, MartenSettings.Of(wrapped));
 
         var service = new DocumentWriteService(
             MartenSpine.Guard(wrapped),

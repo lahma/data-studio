@@ -4,7 +4,7 @@
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject IShellSettings Settings
 @inject WolverinePageLog PageLog
-@inject IWolverineAgentParts Agents
+@inject WolverineHandlersService Handlers
 
 @* The body of Message stores (D55, the monitor shape): the title with its About, one status line that links to what needs attention, then the table, which is the page's one main content. It lives under
    WolverinePageFrame and reads only once the frame has released reads, so prerendering reads no message store. The counts come from the module's shared snapshots (one read per store per refresh interval, whatever the
@@ -306,6 +306,7 @@
                 : State.AvailableStores;
 
             IReadOnlyList<WolverineStoreRow> read = await Stores.ReadAsync(stores, State.Tenant, linked.Token);
+            int latched = await LatchedSendersAsync(linked.Token);
 
             if (disposed)
             {
@@ -313,7 +314,7 @@
             }
 
             rows = read;
-            latchedSenders = LatchedSenders();
+            latchedSenders = latched;
             error = null;
             loading = false;
         }
@@ -324,11 +325,11 @@
     }
 
     /// <summary>How many durable sending agents of this node are latched (what they would send waits in the outbox, which Outgoing counts): in memory, and a failure of it costs this fact only, never the table.</summary>
-    private int LatchedSenders()
+    private async Task<int> LatchedSendersAsync(CancellationToken cancellationToken)
     {
         try
         {
-            return Agents.Read().LatchedDurableSenders;
+            return await Handlers.LatchedDurableSendersAsync(cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

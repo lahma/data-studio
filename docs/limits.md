@@ -111,6 +111,7 @@ The long form is in [`security.md`](security.md). The short form:
   | 9220 | `LiveUpdateHandlerFailed` | A page's own refresh-failure handler threw |
   | 9221 | `TenantPolicyFailed` | The store policy threw while the scope selector filtered a database's tenants |
   | 9231 | `ScopePolicyFailed` | The source or write policy (or what it asks) threw while the studio asked about one scope: the request is treated as not authorized; `Warning` once per ten minutes per policy and kind of failure, whatever store or database was named; a second store's failure of the same kind is written at `Debug` for the rest of the window |
+  | 9233 | `OpeningPolicyFailed` | Always `Warning`: the policy that opens the studio threw while it was asked in a circuit, so the visitor is not admitted |
   | 9222 | `HealthCheckFailed` | A health check failed for a reason nobody chose; one the host's setup rules out is Debug |
   | 9223, 9224 | `HealthActionFailed`, `HealthActionRefused` | A finding's action a visitor pressed failed for an unexpected reason (always Warning, one line per press); or was refused (Debug) |
   | 9238, 9239 | `PageFailed`, `ServiceFailed` | A page, or a service behind one, caught a failure nobody expected; the page names the exception's type, and the event has its words |
@@ -142,7 +143,7 @@ The long form is in [`security.md`](security.md). The short form:
   nested read — together with the read-only transaction it runs in; not a parameter you could have put
   the value in safely.
 - **No push, no hub.** Live pages poll at `RefreshInterval` through a single-flight snapshot cache,
-  paused on hidden tabs; only projection state gets sub-second updates, and only where the daemon is
+  paused on hidden tabs and while the browser is not connected; only projection state gets sub-second updates, and only where the daemon is
   hosted in this process. There is no SignalR hub of the studio's own — adding one would add a
   host-visible endpoint for something polling covers.
 - **No patch, no bulk update.** Documents are edited one at a time through a full round trip. Deleting
@@ -154,8 +155,8 @@ The long form is in [`security.md`](security.md). The short form:
   row stamped with a subclass this process does not map, or a hierarchy row with no discriminator under
   an abstract root, is **refused by name** rather than rewritten as its root type. Undelete is refused
   outright for a document whose id the studio cannot build a typed expression for.
-- **No "integrate into my own Blazor app" mode.** The studio maps its own component root; its pages
-  cannot be added to your router (D11).
+- **No "integrate into my own Blazor app" mode.** The studio maps its own component root; a router of
+  yours that is given its assemblies draws an empty page at their addresses (D11).
 - **Keyboard shortcuts are listed, not configurable.** Press `?` outside a text field for the list; the
   keys are the ones each control handles when it has focus, and the only global ones are `?`, Find's `/` and Ctrl+K,
   and Esc. Find's box is on every page and finds the pages the rail draws for you, beside the records of a

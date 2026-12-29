@@ -1,4 +1,5 @@
 
+using DataStudio.Marten.Tests.Support;
 using DataStudio.Wolverine.Integration.Tests.Support;
 using DataStudio.Wolverine.Services;
 using DataStudio.Wolverine.Tests.Support;
@@ -67,7 +68,8 @@ public class WolverineReadsWriteNothingLiveTests(WolverineFixture fixture)
             LiveWolverine.RenderScheduled(context, "?group=type").Dispose();
 
             // Message handlers (WM-8): the application's configuration, from memory.
-            new WolverineHandlersService(new WolverineRuntimeHandlerParts(host.Services), new WolverineRuntimeAgentParts(host.Services)).Read(new WolverineHandlersFilter()).Should().NotBeNull();
+            WolverineHandlersService handlers = new(new EveryoneIsAdmitted(), new WolverineRuntimeHandlerParts(host.Services), new WolverineRuntimeAgentParts(host.Services));
+            (await handlers.ReadAsync(new WolverineHandlersFilter(), TestContext.Current.CancellationToken)).Should().NotBeNull();
 
             // This node's sending agents and listeners (3.1.2, issue #267), read from the started runtime: plain getters of agents the node already holds, which start, pause and latch nothing and touch no store.
             WolverineAgentsSnapshot agents = new WolverineRuntimeAgentParts(host.Services).Read();

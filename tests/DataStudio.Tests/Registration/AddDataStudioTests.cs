@@ -2,6 +2,7 @@ using DataStudio.Internal;
 using DataStudio.Services;
 using DataStudio.Services.Settings;
 
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -80,6 +81,27 @@ public class AddDataStudioTests
         DataStudioOptions options = provider.GetRequiredService<IOptions<DataStudioOptions>>().Value;
         options.Title.Should().Be("first");
         options.AuthorizationPolicy.Should().Be("ops");
+    }
+
+    /// <summary>The loops ask the object that the circuit tells: two instances would leave the pages polling for nobody.</summary>
+    [Fact]
+    public async Task A_circuit_tells_the_object_its_pages_ask_whether_the_connection_is_there()
+    {
+        ServiceCollection services = new();
+        services.AddDataStudio();
+        services.AddDataStudio();
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        await using AsyncServiceScope circuit = provider.CreateAsyncScope();
+        await using AsyncServiceScope another = provider.CreateAsyncScope();
+
+        CircuitHandler handler = circuit.ServiceProvider.GetServices<CircuitHandler>().OfType<StudioConnection>().Should().ContainSingle().Subject;
+        await handler.OnConnectionDownAsync(null!, TestContext.Current.CancellationToken);
+
+        circuit.ServiceProvider.GetRequiredService<StudioConnection>().IsDown.Should().BeTrue();
+        another.ServiceProvider.GetRequiredService<StudioConnection>().IsDown.Should().BeFalse("a connection is one circuit's");
+
+        await handler.OnConnectionUpAsync(null!, TestContext.Current.CancellationToken);
+        circuit.ServiceProvider.GetRequiredService<StudioConnection>().IsDown.Should().BeFalse();
     }
 
     [Fact]

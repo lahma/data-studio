@@ -4,7 +4,7 @@
 @using DataStudio.Services.Json
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 @inject IStoreSettings Settings
 
 @* One event, on the timeline or in the feed.
@@ -569,7 +569,7 @@
         bool copied = false;
         try
         {
-            copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
+            copied = await HandOver.CopyTextAsync(text);
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {

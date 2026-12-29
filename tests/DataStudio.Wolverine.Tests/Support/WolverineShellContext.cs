@@ -81,6 +81,8 @@ internal sealed class WolverineShellContext : BunitContext
         // The circuit is the one root here: what the shell scopes to a circuit is one instance of the context.
         Services.AddSingleton<StudioActivity>();
         Services.AddSingleton<ToastService>();
+        Services.AddSingleton<StudioHandOver>();
+        Services.AddSingleton<StudioConnection>();
         Services.AddSingleton<StudioLiveUpdatesFactory>();
         Services.AddSingleton<StudioRailBadges>();
         Services.AddSingleton<StudioRailEntries>();
@@ -96,12 +98,13 @@ internal sealed class WolverineShellContext : BunitContext
             Services.Add(ServiceDescriptor.Singleton(scoped.ServiceType, scoped.ImplementationType!));
         }
 
-        // What the runtime holds, the application's authorization and the visitor.
+        // What the runtime holds, the application's authorization and the visitor, whom the policy that opens the studio admits.
         Services.RemoveAll<IWolverineStoreParts>();
         Services.AddSingleton<IWolverineStoreParts>(parts);
         Services.RemoveAll<IAuthorizationService>();
         Services.AddSingleton<IAuthorizationService>(Authorization);
         Services.AddSingleton<AuthenticationStateProvider>(AuthenticationState);
+        Services.AddSingleton<IStudioAdmission, EveryoneIsAdmitted>();
 
         // The circuit's clock and zone: UTC, so that a time on a page reads the same wherever the suite runs.
         Services.AddSingleton(static provider =>

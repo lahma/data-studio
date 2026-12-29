@@ -235,6 +235,7 @@ public class KafkaAuthorizationPolicyFailureTests
                 Options.Create(harness.Options),
                 harness.Authorization,
                 visitor ?? harness.Visitor,
+                new EveryoneIsAdmitted(),
                 Logs.CreateFactory().CreateLogger<KafkaAuthorization>(),
                 new KafkaLogOnce(TimeProvider.System));
         }

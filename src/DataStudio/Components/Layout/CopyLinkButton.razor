@@ -1,5 +1,5 @@
 @implements IDisposable
-@inject Microsoft.JSInterop.IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 @inject NavigationManager Navigation
 
 @* Copies the address of the page the visitor is on. The address carries the scope (?store=&db=&tenant=, plan D9), so a link pasted
@@ -89,7 +89,7 @@
 
         try
         {
-            worked = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { address });
+            worked = await HandOver.CopyTextAsync(address);
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {
