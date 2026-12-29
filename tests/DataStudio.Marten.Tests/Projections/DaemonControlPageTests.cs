@@ -414,6 +414,7 @@ public class DaemonControlPageTests
             services.AddSingleton<IProjectionDataService>(data);
 
             // The page builds its own polling loop from this, so the circuit's container never tracks one.
+            services.AddScoped<StudioConnection>();
             services.AddScoped<StudioLiveUpdatesFactory>();
         });
 

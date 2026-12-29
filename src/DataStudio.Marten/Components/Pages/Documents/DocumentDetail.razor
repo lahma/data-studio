@@ -23,7 +23,7 @@
 @inject NavigationManager Navigation
 @inject IOptions<MartenOptions> Options
 @inject IStudioSettings StudioSettings
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @*
     One document, in two panes: the JSON on the left and everything the database knows about the row on the
@@ -834,7 +834,7 @@
     {
         try
         {
-            return await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
+            return await HandOver.CopyTextAsync(text);
         }
         catch (Exception exception) when (DocumentsInterop.IsUnavailable(exception))
         {
@@ -849,9 +849,7 @@
     {
         try
         {
-            await JsRuntime.InvokeAsync<bool>(
-                "martenStudio.download.text",
-                new object?[] { FileName(detail), "application/json", detail.Json });
+            await HandOver.SaveTextAsync(FileName(detail), "application/json", detail.Json);
         }
         catch (Exception exception) when (DocumentsInterop.IsUnavailable(exception))
         {

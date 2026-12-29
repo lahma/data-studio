@@ -41,7 +41,8 @@ public class FindScopesTests
             MartenSettings.Of(Microsoft.Extensions.Options.Options.Create(options)),
             MartenDescriptor.Instance,
             new TestStoreAuthorizationService(),
-            new TestAuthenticationStateProvider());
+            new TestAuthenticationStateProvider(),
+            new EveryoneIsAdmitted());
     }
 
     private static FakeStudioScopeCatalog Catalog(TenantList? tenants, bool selector = true)

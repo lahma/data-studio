@@ -1,3 +1,4 @@
+using DataStudio.Components.Layout;
 using DataStudio.Services;
 using DataStudio.Services.Settings;
 
@@ -83,27 +84,48 @@ internal sealed class FakeHostModule : IStudioModule
 /// <summary>What <see cref="FakeHostGate" /> asks the authorization service about: the host module's one scope.</summary>
 public sealed record FakeHostResource;
 
-/// <summary>Counts how often the host module's page body started, so a test can say whether a refused scope ever ran one.</summary>
+/// <summary>Counts what the host module's page did, so a test can say whether any of its code ever ran for a visitor who is refused.</summary>
 public sealed class FakeHostProbe
 {
     private int bodies;
+    private int afterRenders;
+    private int disposed;
 
     /// <summary>How many times the page's body was created.</summary>
     public int Bodies => Volatile.Read(ref bodies);
 
-    /// <summary>Counts one.</summary>
+    /// <summary>How many times the page was told that it had rendered.</summary>
+    public int AfterRenders => Volatile.Read(ref afterRenders);
+
+    /// <summary>How many times the page was disposed.</summary>
+    public int Disposed => Volatile.Read(ref disposed);
+
+    /// <summary>Counts one body.</summary>
     public void Started() => Interlocked.Increment(ref bodies);
+
+    /// <summary>Counts one after-render.</summary>
+    public void Rendered() => Interlocked.Increment(ref afterRenders);
+
+    /// <summary>Counts one disposal.</summary>
+    public void Left() => Interlocked.Increment(ref disposed);
 }
 
-/// <summary>The one page of <see cref="FakeHostModule" />.</summary>
+/// <summary>The one page of <see cref="FakeHostModule" />, which names the layout every page of the studio names. Public, as every page is: ASP.NET Core maps an endpoint for no other.</summary>
 [Route("/host/page")]
-internal sealed class FakeHostPage : ComponentBase
+[Layout(typeof(ForeignRouterLayout))]
+public sealed class FakeHostPage : ComponentBase, IDisposable
 {
     [Inject]
     private FakeHostProbe Probe { get; set; } = default!;
 
     /// <inheritdoc />
     protected override void OnInitialized() => Probe.Started();
+
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender) => Probe.Rendered();
+
+    /// <inheritdoc />
+    public void Dispose() => Probe.Left();
 
     /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)

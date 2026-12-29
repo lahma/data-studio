@@ -27,22 +27,27 @@ internal sealed class StudioActivity
 
     private readonly StudioActionLogService ring;
     private readonly AuthenticationStateProvider authenticationStateProvider;
+    private readonly IStudioAdmission admission;
     private readonly IReadOnlyList<IStudioAuditScopeGate> scopeGates;
 
     /// <param name="ring">The ring.</param>
     /// <param name="authenticationStateProvider">Who is asking.</param>
+    /// <param name="admission">Whether the studio is open to them.</param>
     /// <param name="scopeGates">The registered modules' audit gates.</param>
     public StudioActivity(
         StudioActionLogService ring,
         AuthenticationStateProvider authenticationStateProvider,
+        IStudioAdmission admission,
         IEnumerable<IStudioAuditScopeGate> scopeGates)
     {
         ArgumentNullException.ThrowIfNull(ring);
         ArgumentNullException.ThrowIfNull(authenticationStateProvider);
+        ArgumentNullException.ThrowIfNull(admission);
         ArgumentNullException.ThrowIfNull(scopeGates);
 
         this.ring = ring;
         this.authenticationStateProvider = authenticationStateProvider;
+        this.admission = admission;
         this.scopeGates = [.. scopeGates];
     }
 
@@ -85,6 +90,11 @@ internal sealed class StudioActivity
     /// <param name="cancellationToken">Checked between entries, so a page that went away stops asking.</param>
     public async ValueTask<List<StudioActionLogEntry>> GetVisibleAsync(int? take = null, CancellationToken cancellationToken = default)
     {
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return [];
+        }
+
         IReadOnlyList<StudioActionLogEntry> entries = ring.GetLatest();
         int limit = take is { } wanted ? Math.Max(wanted, 0) : int.MaxValue;
 

@@ -193,11 +193,11 @@ cannot derive from an internal one; it is a `ComponentBase`, which the public AP
 
 **The studio intercepts its own navigation.** `StudioRoutes` matches routes itself (D11), so nothing called
 `EnableNavigationInterceptionAsync` and every link, Back and `NavigateTo` inside the mount was an enhanced navigation: a `GET`
-of the whole page, which the next one aborted (`net::ERR_ABORTED`). `StudioRoutes` asks for interception once, in its
-first interactive render, as the built-in `Router` does; a link or Back is then rendered by the circuit, and a page's
+of the whole page, which the next one aborted (`net::ERR_ABORTED`). `StudioRoutes` asks for interception once, in the
+first interactive render that has the studio in it, once the visitor is admitted (D5); a link or Back is then rendered by the circuit, and a page's
 `NavigateTo` is a `replaceState` or `pushState` the browser reports back one round trip later. It is confined to the mount by
 the studio-rooted `<base href>`, and it is per document, so a host's own Blazor app is untouched. An intercepted address that no
-studio page matches is loaded by the browser (`forceLoad`), which is how a link to a file or an endpoint under the mount still
+studio page matches, and any address when the visitor is no longer admitted, is loaded by the browser (`forceLoad`), which is how a link to a file or an endpoint under the mount still
 works; a link to a file says `download` or `target="_blank"` as well (`data-enhance-nav` means nothing under interception). After
 a location change whose path or fragment changes, `StudioRoutes` scrolls to the fragment as the `Router` does; a page whose
 content arrives after its first render reveals its own fragment once drawn (Health, Connection). Nothing waits for a

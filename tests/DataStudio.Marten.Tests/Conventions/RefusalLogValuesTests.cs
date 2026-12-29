@@ -150,7 +150,7 @@ public partial class RefusalLogValuesTests
         CapturingLoggerProvider captured = new();
         StudioActionLogService ring = new();
         StudioActionLog log = new(
-            new StudioActivity(ring, users, []),
+            new StudioActivity(ring, users, new EveryoneIsAdmitted(), []),
             captured.CreateFactory().CreateLogger<StudioActionLog>(),
             users,
             new StudioState(catalog, NullLogger<StudioState>.Instance),

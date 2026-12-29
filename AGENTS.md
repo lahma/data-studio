@@ -233,7 +233,7 @@ not available here: the Kafka module's pages and the SQL console, #74 and #88; t
 writes, and `KafkaCapabilities` four. Full text: [authorization.md](docs/maintainers/authorization.md#d4).
 
 **D5 — Three authorization layers, plus two process-wide switches.** The shell's `AuthorizationPolicy` decides who gets in, on every
-endpoint including the front page; the module's store policy (`MartenOptions.StoreAuthorizationPolicy`) decides which store, database and
+endpoint including the front page, and again in the circuit, where no page is created and no service answers before it says yes; the module's store policy (`MartenOptions.StoreAuthorizationPolicy`) decides which store, database and
 tenant, enforced on **every** data call; `WriteAuthorizationPolicy` decides each mutating call. The shell's `ReadOnly` turns every module's
 capabilities off, a module's own `ReadOnly` (Marten, Postgres) turns off that module's only, and `Capabilities` sit on top; a startup guard
 refuses a mapping that answered none of it. The Postgres module has the same three layers with `SourceAuthorizationPolicy` (D30), the Kafka module its own (D35).

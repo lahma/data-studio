@@ -3,7 +3,7 @@ using DataStudio.Marten.Tests.Conventions;
 namespace DataStudio.Tests.Conventions;
 
 /// <summary>
-/// The shell's half of the one-wording rule (v2 step 6): the one event the shell declares, 9220, is declared once across <c>src/</c> - the
+/// The shell's half of the one-wording rule (v2 step 6): an event the shell declares, 9220 and 9233, is declared once across <c>src/</c> - the
 /// database module writes the shell's template with its own level, it does not declare a copy - and no template of the shell names a
 /// module's product.
 /// </summary>

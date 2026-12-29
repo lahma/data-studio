@@ -4,7 +4,7 @@
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
 @inject ToastService Toasts
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @* One record as a definition list and two tables (D-UI decision 14), drawn from an in-memory KafkaMatch: every field in it was masked inside the
    engine before it got here (D40), so this component can only show what is safe. It reads nothing and records no audit entry itself: the scan's entry
@@ -222,7 +222,7 @@
     {
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
+            bool copied = await HandOver.CopyTextAsync(text);
 
             await (copied ? Toasts.Success("Copied the " + what + ".") : Toasts.Error("This browser refused the clipboard."));
         }

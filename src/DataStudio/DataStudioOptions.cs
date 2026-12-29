@@ -38,6 +38,10 @@ public sealed class DataStudioOptions
     /// <see langword="null" /> the studio adds no policy of its own and refuses to start unless the mapping calls
     /// <c>RequireAuthorization()</c> or <c>AllowAnonymous()</c>, or the host has an <c>AuthorizationOptions.FallbackPolicy</c>.
     /// </summary>
+    /// <remarks>
+    /// Whichever of them states the policy, it is asked on every request and again in the circuit, about the circuit's visitor. There is no request there: a handler gets no resource, and the policy's authentication schemes are
+    /// not run. A policy on roles, claims or a signed-in user is asked the same thing in both.
+    /// </remarks>
     public string? AuthorizationPolicy { get; set; }
 
     /// <summary>

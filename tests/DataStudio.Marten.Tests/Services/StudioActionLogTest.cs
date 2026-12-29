@@ -51,7 +51,7 @@ public class StudioActionLogTest
 
         var ring = new StudioActionLogService();
         var captured = new CapturingLoggerProvider();
-        var log = new StudioActionLog(new StudioActivity(ring, users, []), captured.CreateFactory().CreateLogger<StudioActionLog>(), users, state, MartenDescriptor.Instance, MartenSettings.Of(options));
+        var log = new StudioActionLog(new StudioActivity(ring, users, new EveryoneIsAdmitted(), []), captured.CreateFactory().CreateLogger<StudioActionLog>(), users, state, MartenDescriptor.Instance, MartenSettings.Of(options));
 
         return new Harness(log, ring, captured, users, state, provider);
     }
@@ -207,15 +207,15 @@ public class StudioActionLogTest
     /// anomalies DB-0 added, each logged at the level <c>StudioLogThrottle</c> chose.
     /// </summary>
     /// <remarks>
-    /// One id space, three declaring classes: the shared <c>StudioLog</c>, the Marten module's <c>MartenLog</c> and the shell's
-    /// <c>ShellLiveLog</c> (9220, the one event the shell logs). The ids are checked across all three, so an event moved from one
+    /// One id space, four declaring classes: the shared <c>StudioLog</c>, the Marten module's <c>MartenLog</c> and the shell's
+    /// <c>ShellLiveLog</c> (9220) and <c>StudioAdmission</c> (9233). The ids are checked across all four, so an event moved from one
     /// to another keeps its number and a number is never declared twice. The audit templates are private, so the scan reads
     /// non-public methods too.
     /// </remarks>
     [Fact]
     public void Every_reserved_event_id_exists_exactly_once()
     {
-        var declared = new[] { typeof(StudioLog), typeof(MartenLog), typeof(DataStudio.Services.ShellLiveLog) }
+        var declared = new[] { typeof(StudioLog), typeof(MartenLog), typeof(DataStudio.Services.ShellLiveLog), typeof(DataStudio.Services.StudioAdmission) }
             .SelectMany(static type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
             .Select(x => x.GetCustomAttributes(typeof(LoggerMessageAttribute), inherit: false).FirstOrDefault())
             .OfType<LoggerMessageAttribute>()
@@ -225,6 +225,7 @@ public class StudioActionLogTest
 
         // 9212-9220 are DB-0's throttled anomalies and 9221 DB-0-fix-2's (a store policy that threw while the
         // tenant listing was filtered); 9230 is the database browser's startup warning (DB-1, 9230-9234);
+        // 9233 is the shell's (the policy that opens the studio threw while it was asked in a circuit);
         // 9235-9237 are its row reads (DB-3, 9235-9239): the filter and key values the ring never holds, and
         // the throttled read failure. 9222 is the health advisor's throttled check failure (H1). 9245 and 9246
         // are Database > Sessions' (H3, 9245-9249): the first details read, and the throttled read failure.
@@ -254,7 +255,7 @@ public class StudioActionLogTest
         // retired check, accepted and ignored, once per code at Information.
         declared.Should().Equal(
             9200, 9201, 9202, 9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211,
-            9212, 9213, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9235, 9236, 9237, 9245,
+            9212, 9213, 9214, 9215, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9233, 9235, 9236, 9237, 9245,
             9246, 9250, 9251, 9260, 9261, 9262, 9263, 9264, 9265, 9270, 9280, 9281, 9290, 9320, 9410, 9420, 9421, 9430, 9431, 9440,
             9450, 9451, 9452, 9460, 9461, 9462, 9463, 9464, 9490, 9500, 9501);
     }

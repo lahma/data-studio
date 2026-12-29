@@ -40,7 +40,7 @@ internal static class MartenSpine
         IOptions<MartenOptions> options,
         IAuthorizationService policies,
         AuthenticationStateProvider visitor) =>
-        new(Settings(options), Descriptor, policies, visitor);
+        new(Settings(options), Descriptor, policies, visitor, new EveryoneIsAdmitted());
 
     /// <summary>The capability guard, over <paramref name="options" />.</summary>
     public static StudioCapabilityGuard Guard(IOptions<MartenOptions> options) => new(Settings(options));

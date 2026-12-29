@@ -267,6 +267,23 @@ public class DocumentBulkDeleteTests
         page.FindAll(".ms-doc-bulk-bar").Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true, "Copied 3 ids.")]
+    [InlineData(false, "This browser refused the clipboard.")]
+    public async Task Copy_ids_says_whether_they_were_copied(bool copied, string expected)
+    {
+        using var context = new DocumentsComponentContext();
+        context.WithAllCapabilities();
+        context.Data.Page = Page();
+        context.JSInterop.Setup<bool>("martenStudio.clipboard.copyText", static _ => true).SetResult(copied);
+        var page = Render(context);
+        await page.Find(".ms-doc-select-all").ChangeAsync(true);
+
+        await page.FindAll(".ms-doc-bulk-actions button")[1].ClickAsync();
+
+        context.Toasts.Messages.Should().ContainSingle().Which.Message.Should().Be(expected);
+    }
+
     /// <summary>
     /// The selection survives paging - building one across two pages is the only way to act on more than
     /// a page - but not a change of collection, where an id from the last one means nothing.

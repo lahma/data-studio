@@ -28,7 +28,7 @@ a Blazor circuit and the request that created it is long gone by the time a page
 
 | | Option | Decides | Asked |
 |---|---|---|---|
-| 1 | `DataStudioOptions.AuthorizationPolicy` | Who may open the studio at all | Once, by the authorization middleware, on every studio endpoint of every module, the front page and Activity included |
+| 1 | `DataStudioOptions.AuthorizationPolicy` | Who may open the studio at all | By the authorization middleware, on every request for a studio endpoint of any module, the front page and Activity included; and in the circuit, before a page is created and again when the visitor changes |
 | 2 | `MartenOptions.StoreAuthorizationPolicy` | Which store, database and tenant | On **every** data call, resource-based against `MartenStoreResource` |
 | 3 | `MartenOptions.WriteAuthorizationPolicy` | Each mutating call | Before every mutation, against the same resource with the capability named |
 | — | `MartenOptions.Capabilities` | Which mutating operations exist at all in this process | In the service layer, before layer 3 |
@@ -45,13 +45,21 @@ opt out: they carry the studio policy, or else they are governed by what the cal
 `FallbackPolicy`) would refuse the visitor, or where the root endpoint does not answer GET.
 
 Moving between studio pages is not a request. The studio routes inside its circuit, as a Blazor app with its own router
-does, so layer 1 is asked when a studio page is loaded and whenever the circuit connects or reconnects, not on every click;
-layers 2 and 3 are asked on every data call and every mutation, as before. A sign-in that expires, or a sign-out in another tab,
+does, so the studio's router asks layer 1 there, before it creates anything of the studio: when the circuit starts, and again
+when the circuit is told who its visitor is, which is at every reconnect and whenever your application's
+`AuthenticationStateProvider` reports another one. A visitor who is not admitted is shown a page that says so and nothing else,
+and one who is no longer admitted loses the page they had open ([authorization.md](authorization.md#the-policy-in-the-circuit)
+says what the policy is given there). The services behind the pages, the Activity page's included, are held to the same answer
+before layer 2 is asked, and so is every copy or file a page hands over. Layers 2 and 3 are asked on
+every data call and every mutation. While a circuit has no connection its pages do not poll.
+
+A circuit that stays connected keeps the visitor it was opened with. A sign-in that expires, or a sign-out in another tab,
 therefore ends a studio session at its next page load or reconnect rather than at its next click. An application that needs it
-to end sooner revalidates the circuit's authentication state (`RevalidatingServerAuthenticationStateProvider`): the studio reads
-the visitor from `AuthenticationStateProvider` on every call, so a visitor the provider has dropped is refused by the next one,
-provided `StoreAuthorizationPolicy` (`SourceAuthorizationPolicy` in the Postgres module) is a policy that refuses that visitor; a
-studio authorized by `AuthorizationPolicy` alone asks no policy per call. A link the visitor clicks that names another
+to end sooner revalidates the circuit's authentication state (`RevalidatingServerAuthenticationStateProvider`): a visitor the
+provider has dropped is asked about again at once, by the policy that opens the studio, and layers 2 and 3 read the visitor from
+the provider on every call.
+
+A link the visitor clicks that names another
 store, database or tenant, and a Back or Forward to such an address (the browser reports both the same way), moves the
 studio to it only when the visitor's own listings carry it, as the store policy decided them; a page's own navigation never
 moves the scope. A confirmation dialog is closed when the scope moves, and confirms only against the scope it

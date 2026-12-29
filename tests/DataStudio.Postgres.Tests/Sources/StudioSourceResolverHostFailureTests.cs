@@ -89,7 +89,7 @@ public class StudioSourceResolverHostFailureTests
     private static StudioSourceResolver Resolver(ThrowingSource source, ILoggerFactory? factory)
     {
         IStudioSettings settings = PostgresSettings.Of(new PostgresOptions());
-        StudioAuthorization authorization = new(settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider());
+        StudioAuthorization authorization = new(settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider(), new EveryoneIsAdmitted());
         return new StudioSourceResolver(
             new ThrowingProvider(source),
             authorization,

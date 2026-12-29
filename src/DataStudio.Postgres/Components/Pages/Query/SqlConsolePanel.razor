@@ -12,7 +12,7 @@
 @inject StudioCapabilityGuard Capabilities
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 @inject IStudioSettings Settings
 @inject StudioDescriptor Descriptor
 
@@ -532,7 +532,7 @@
     {
         try
         {
-            await JsRuntime.InvokeAsync<bool>("martenStudio.download.text", fileName, mime, content);
+            await HandOver.SaveTextAsync(fileName, mime, content);
         }
         catch (JSException)
         {

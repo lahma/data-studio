@@ -8,7 +8,7 @@
 @implements IDisposable
 @inject IServiceProvider Services
 @inject StudioState State
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 @inject ILogger<SnapshotMenu> Logger
 
 @*
@@ -163,7 +163,7 @@
 
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", lifetime.Token, report.Markdown);
+            bool copied = await HandOver.CopyTextAsync(report.Markdown, lifetime.Token);
             message = copied ? "Copied the report." : "The browser did not allow the copy.";
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
@@ -181,7 +181,7 @@
 
         try
         {
-            bool saved = await JsRuntime.InvokeAsync<bool>("martenStudio.download.text", lifetime.Token, report.FileName, "text/markdown", report.Markdown);
+            bool saved = await HandOver.SaveTextAsync(report.FileName, "text/markdown", report.Markdown, lifetime.Token);
             message = saved ? "Saved " + report.FileName + "." : "The browser did not save the file.";
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
@@ -199,7 +199,7 @@
 
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", lifetime.Token, snapshot.Json);
+            bool copied = await HandOver.CopyTextAsync(snapshot.Json, lifetime.Token);
             message = copied ? "Copied the snapshot." : "The browser did not allow the copy.";
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
@@ -217,7 +217,7 @@
 
         try
         {
-            bool saved = await JsRuntime.InvokeAsync<bool>("martenStudio.download.text", lifetime.Token, snapshot.FileName, "application/json", snapshot.Json);
+            bool saved = await HandOver.SaveTextAsync(snapshot.FileName, "application/json", snapshot.Json, lifetime.Token);
             message = saved ? "Saved " + snapshot.FileName + "." : "The browser did not save the file.";
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))

@@ -60,7 +60,8 @@ namespace DataStudio.Internal;
 /// served — is out of scope and always will be. Both of this guard's passes have run by then, so such a
 /// mapping is never checked and never refused. There is no hook that would catch it without inspecting
 /// every endpoint on every request, which is a cost the whole application would pay for a mistake nobody
-/// has made; the rule is simply that the studio is mapped while the application is being built.
+/// has made; the rule is simply that the studio is mapped while the application is being built. In a circuit
+/// such a mapping admits nobody while it states nothing (<see cref="DataStudio.Services.IStudioAdmission" />).
 /// </para>
 /// </remarks>
 internal sealed class StudioEndpointAuthorizationGuard : IHostedLifecycleService

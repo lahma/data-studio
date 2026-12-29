@@ -787,7 +787,7 @@ public class PostgresSourceProviderTests
         StudioLogThrottle? throttle = null)
     {
         IStudioSettings settings = PostgresSettings.Of(options);
-        StudioAuthorization authorization = new(settings, PostgresDescriptor.Instance, policy, new TestAuthenticationStateProvider());
+        StudioAuthorization authorization = new(settings, PostgresDescriptor.Instance, policy, new TestAuthenticationStateProvider(), new EveryoneIsAdmitted());
         return new StudioSourceResolver(harness.Provider, authorization, PostgresDescriptor.Instance, logger, throttle);
     }
 

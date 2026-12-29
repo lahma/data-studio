@@ -942,11 +942,10 @@ internal static class StudioEndpointMapper
 
     /// <summary>
     /// Whether the host's authorization would admit this request to <paramref name="rootEndpoint" />, as
-    /// <c>UseAuthorization</c> decides it for a request to <paramref name="rootPath" />: the endpoint's
-    /// <see cref="IAuthorizeData" />, policies and <see cref="IAuthorizationRequirementData" /> requirements combined, else
-    /// the <c>FallbackPolicy</c> when the endpoint states nothing and does not allow anonymous. With no endpoint
-    /// (<see langword="null" />, a file of the web root) it is the <c>FallbackPolicy</c> alone. Evaluated here, never
-    /// challenged: a refusal is the caller's 404.
+    /// <c>UseAuthorization</c> decides it for a request to <paramref name="rootPath" />: by the endpoint's own policy
+    /// (<see cref="StudioEndpointPolicy" />), unless it allows anonymous. With no endpoint (<see langword="null" />, a file
+    /// of the web root) that is the <c>FallbackPolicy</c> alone. Evaluated here, never challenged: a refusal is the
+    /// caller's 404.
     /// </summary>
     /// <remarks>
     /// The middleware passes the <see cref="HttpContext" /> as the resource and runs while the request path, the matched
@@ -961,18 +960,13 @@ internal static class StudioEndpointMapper
             return true;
         }
 
-        IReadOnlyList<IAuthorizeData> authorizeData = rootEndpoint?.Metadata.GetOrderedMetadata<IAuthorizeData>() ?? [];
-        IReadOnlyList<AuthorizationPolicy> policies = rootEndpoint?.Metadata.GetOrderedMetadata<AuthorizationPolicy>() ?? [];
-        IReadOnlyList<IAuthorizationRequirementData> requirementData = rootEndpoint?.Metadata.GetOrderedMetadata<IAuthorizationRequirementData>() ?? [];
-        bool statesSomething = authorizeData.Count > 0 || policies.Count > 0 || requirementData.Count > 0;
-
         IAuthorizationPolicyProvider? provider = context.RequestServices.GetService<IAuthorizationPolicyProvider>();
         IPolicyEvaluator? evaluator = context.RequestServices.GetService<IPolicyEvaluator>();
         if (provider is null || evaluator is null)
         {
             // No authorization services, so nothing could have enforced a fallback; an endpoint that asks for authorization
             // cannot be judged here and is not served.
-            return !statesSomething;
+            return !StudioEndpointPolicy.IsStatedBy(rootEndpoint);
         }
 
         PathString originalPath = context.Request.Path;
@@ -983,31 +977,7 @@ internal static class StudioEndpointMapper
         context.Request.RouteValues = rootValues ?? new RouteValueDictionary();
         try
         {
-            AuthorizationPolicy? policy = null;
-            if (statesSomething)
-            {
-                policy = await AuthorizationPolicy.CombineAsync(provider, authorizeData, policies).ConfigureAwait(false);
-
-                // As the .NET 8+ middleware does: the requirements an attribute states about itself join the policy.
-                if (requirementData.Count > 0)
-                {
-                    AuthorizationPolicyBuilder requirements = new();
-                    foreach (IAuthorizationRequirementData data in requirementData)
-                    {
-                        foreach (IAuthorizationRequirement requirement in data.GetRequirements())
-                        {
-                            requirements.AddRequirements(requirement);
-                        }
-                    }
-
-                    policy = policy is null ? requirements.Build() : AuthorizationPolicy.Combine(policy, requirements.Build());
-                }
-            }
-            else
-            {
-                policy = await provider.GetFallbackPolicyAsync().ConfigureAwait(false);
-            }
-
+            AuthorizationPolicy? policy = await StudioEndpointPolicy.OfAsync(provider, rootEndpoint).ConfigureAwait(false);
             if (policy is null)
             {
                 return true;

@@ -35,4 +35,8 @@
     <ProjectReference Include="../../samples/DataStudio.Sample.Marten/DataStudio.Sample.Marten.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../DataStudio.Marten.Tests/Support/EveryoneIsAdmitted.cs" Link="Support/Linked/EveryoneIsAdmitted.cs" />
+  </ItemGroup>
+
 </Project>

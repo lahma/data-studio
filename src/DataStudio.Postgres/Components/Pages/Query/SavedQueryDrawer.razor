@@ -1,6 +1,7 @@
 @using DataStudio.Postgres.Services.Live
 @using DataStudio.Postgres.Services.Query
 @inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @*
     Recent and saved queries, kept in the browser rather than on the server.
@@ -296,11 +297,7 @@
 
         try
         {
-            await JsRuntime.InvokeAsync<bool>(
-                "martenStudio.download.text",
-                "marten-studio-queries.json",
-                "application/json",
-                json);
+            await HandOver.SaveTextAsync("marten-studio-queries.json", "application/json", json);
         }
         catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
         {

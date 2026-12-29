@@ -1,5 +1,5 @@
 @using DataStudio.Postgres.Services.Live
-@inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @*
     Copy and download for one block of SQL. Both calls are guarded: JavaScript interop is unavailable
@@ -32,7 +32,7 @@
     {
         try
         {
-            bool copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { Text });
+            bool copied = await HandOver.CopyTextAsync(Text);
             copyLabel = copied ? "Copied" : "Copy failed";
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
@@ -45,9 +45,7 @@
     {
         try
         {
-            await JsRuntime.InvokeVoidAsync(
-                "martenStudio.download.text",
-                new object?[] { FileName, "application/sql", Text });
+            await HandOver.SaveTextAsync(FileName, "application/sql", Text);
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {

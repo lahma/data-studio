@@ -1,6 +1,6 @@
 using System.Security.Claims;
 
-using DataStudio.Services.Settings;
+using DataStudio.Services;
 using DataStudio.Postgres.Services.Settings;
 
 using Microsoft.AspNetCore.Authorization;
@@ -17,12 +17,13 @@ namespace DataStudio.Postgres.Services;
 /// <para>
 /// The visitor comes from <see cref="AuthenticationStateProvider" /> and not from an
 /// <c>HttpContext</c>: a rendered studio is a circuit, and its request is long gone by the time a page
-/// asks for anything. The endpoint policy (<see cref="IShellSettings.AuthorizationPolicy" />) has
-/// already decided who gets in; this decides which source, database and tenant, and it is asked on
+/// asks for anything. The policy that opens the studio decides who gets in, and every question here first
+/// asks whether it still does (<see cref="IStudioAdmission.StillAdmitsAsync" />): a visitor it no longer admits is
+/// refused as the scope policy refuses. This decides which source, database and tenant, and it is asked on
 /// <em>every</em> data call rather than only at the selector (plan D5).
 /// </para>
 /// <para>
-/// With no scope policy configured nothing is asked and everything passes, which is what keeps an
+/// With no scope policy configured nothing more is asked and everything passes, which is what keeps an
 /// application that never set the option exactly as it was.
 /// </para>
 /// </remarks>
@@ -32,17 +33,20 @@ internal sealed class StudioAuthorization
     private readonly StudioDescriptor descriptor;
     private readonly IAuthorizationService authorizationService;
     private readonly AuthenticationStateProvider authenticationStateProvider;
+    private readonly IStudioAdmission admission;
 
     public StudioAuthorization(
         IStudioSettings settings,
         StudioDescriptor descriptor,
         IAuthorizationService authorizationService,
-        AuthenticationStateProvider authenticationStateProvider)
+        AuthenticationStateProvider authenticationStateProvider,
+        IStudioAdmission admission)
     {
         this.settings = settings;
         this.descriptor = descriptor;
         this.authorizationService = authorizationService;
         this.authenticationStateProvider = authenticationStateProvider;
+        this.admission = admission;
     }
 
     /// <summary>
@@ -67,6 +71,11 @@ internal sealed class StudioAuthorization
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
+
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
 
         string? policyName = PolicyFor(capability);
         if (string.IsNullOrWhiteSpace(policyName))
@@ -121,6 +130,11 @@ internal sealed class StudioAuthorization
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(scope);
 
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
         string? policyName = PolicyFor(capability);
         if (string.IsNullOrWhiteSpace(policyName))
         {
@@ -173,6 +187,11 @@ internal sealed class StudioAuthorization
         ArgumentNullException.ThrowIfNull(scopeOf);
 
         var limit = take is { } wanted ? Math.Max(wanted, 0) : int.MaxValue;
+
+        if (!await admission.StillAdmitsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return [];
+        }
 
         if (!IsEnabled)
         {

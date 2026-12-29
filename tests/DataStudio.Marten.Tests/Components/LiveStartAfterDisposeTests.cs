@@ -59,6 +59,7 @@ public class LiveStartAfterDisposeTests
         await using StudioComponentContext context = new(services =>
         {
             services.AddSingleton<IProjectionDataService>(data);
+            services.AddScoped<StudioConnection>();
             services.AddScoped<StudioLiveUpdatesFactory>();
         });
         context.WithStores("default");

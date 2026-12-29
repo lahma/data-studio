@@ -1,6 +1,7 @@
 @using DataStudio.Components.Json
 @using DataStudio.Services.Json
 @inject IJSRuntime JsRuntime
+@inject StudioHandOver HandOver
 
 @*
     The per-node menu, on the platform's own popover: one element, reused by every row, opened
@@ -232,7 +233,7 @@
         var copied = false;
         try
         {
-            copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { text });
+            copied = await HandOver.CopyTextAsync(text);
         }
         catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
         {
