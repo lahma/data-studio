@@ -96,6 +96,8 @@ public class HealthNoticesStayTests
             case "statements-unread":
                 context.Health.Report = context.Health.Report with
                 {
+                    StatementChecksExist = true,
+                    StatementChecksAllowed = true,
                     StatementsMeasuredAt = context.Health.Report.MeasuredAt,
                     Checks = [Check("T02", HealthCheckOutcome.Unavailable, HealthUnavailableReason.HostChoice) with { Tier = HealthCostTier.Statements }],
                 };
@@ -116,6 +118,11 @@ public class HealthNoticesStayTests
         {
             // The mute is the page's own action: its failure is said where the visitor is.
             await page.Find(".ms-health-mute").ClickAsync();
+        }
+        else if (notice == "statements-unread")
+        {
+            // The answer to this visitor's own press.
+            await page.Find(".ms-health-statements").ClickAsync();
         }
 
         page.WaitForAssertion(() => page.FindAll(selector).Should().NotBeEmpty($"the {notice} notice is drawn"), TimeSpan.FromSeconds(5));

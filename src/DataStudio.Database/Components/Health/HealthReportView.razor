@@ -119,8 +119,8 @@
            facts line: there it squeezed the facts to a letter a line and pushed Refresh from under the pointer. *@
         <div class="ms-health-refresh-note" role="status">@RefreshNote(ranAt)</div>
 
-        @* What "Run statement checks" was answered with where none of them could run: without it the press changes nothing on the page. Always in the page and empty
-           until then, as the line above, so that it is announced. *@
+        @* What this visitor's press of "Run statement checks" was answered with where none of them could run: without it the press changes nothing on the page. Always in the
+           page and empty until then, as the line above, so that it is announced. A run is shared, so whoever did not press reads the reason in the button's note alone. *@
         <div class="ms-health-statements-unread" role="status">@StatementsUnread</div>
     }
 
@@ -443,6 +443,9 @@
     /// <summary>When the report a press of Refresh was answered with had been measured, where it was the one already shown; the line that says when the checks ran says why.</summary>
     private DateTimeOffset? unchangedByRefresh;
 
+    /// <summary>When the run that a press of "Run statement checks" on this page was answered with had been measured.</summary>
+    private DateTimeOffset? statementsAnswered;
+
     /// <summary>The element a press of Mute or Unmute leaves focus on, taken up by the render that moved the row.</summary>
     private string? focusAfterRender;
 
@@ -511,15 +514,18 @@
     {
         null => null,
         { StatementChecksExist: true, StatementChecksAllowed: false } => null,
-        { StatementsMeasuredAt: { } triedAt } when HealthPresentation.NoStatementCheckRan(report) is not null =>
-            builder => builder.AddContent(0, "Statement checks were last tried " + Preferences.FormatInSelectedTimeZone(triedAt) + ", and none could run."),
+        { StatementsMeasuredAt: { } triedAt } when HealthPresentation.NoStatementCheckRan(report) is { } why =>
+            builder => builder.AddContent(0, "Statement checks were last tried " + Preferences.FormatInSelectedTimeZone(triedAt) + ". " + why),
         { StatementsMeasuredAt: { } statementsAt } => builder => builder.AddContent(0, "Statement checks last ran " + Preferences.FormatInSelectedTimeZone(statementsAt) + "."),
         { StatementChecksExist: true } => builder => builder.AddContent(0, StatementsNotRun),
         _ => null,
     };
 
-    /// <summary>Why no statement check could run, with the way to the module's page about statements where it has one; <see langword="null" /> where that is not so.</summary>
-    private RenderFragment? StatementsUnread => HealthPresentation.NoStatementCheckRan(report) is not { } why ? null
+    /// <summary>
+    /// Why no statement check could run in the run this visitor's press was answered with, with the way to the module's page about statements where it has one;
+    /// <see langword="null" /> where that is not so.
+    /// </summary>
+    private RenderFragment? StatementsUnread => statementsAnswered != report?.StatementsMeasuredAt || HealthPresentation.NoStatementCheckRan(report) is not { } why ? null
         : @<text>@(why)@if (StatementsRoute is { Length: > 0 } route) {@(" ")<a href="@HealthLinks.To(Descriptor.SourceQueryParameter, route, State.ActiveScope)">Open Statements</a>}</text>;
 
     private string StatementsTitle => report switch
@@ -728,7 +734,12 @@
 
     private async Task RunDeeperAsync() => await LoadAsync(new HealthReportRequest(Deeper: HealthDeeperChecks.Run));
 
-    private async Task RunStatementsAsync() => await LoadAsync(new HealthReportRequest(Statements: HealthDeeperChecks.Run));
+    private async Task RunStatementsAsync()
+    {
+        await LoadAsync(new HealthReportRequest(Statements: HealthDeeperChecks.Run));
+
+        statementsAnswered = report?.StatementsMeasuredAt;
+    }
 
     private async Task OnScopeChangedAsync()
     {
@@ -739,6 +750,7 @@
 
         report = null;
         unchangedByRefresh = null;
+        statementsAnswered = null;
         linkedFindingGone = false;
         linkedFindingAccepted = null;
 

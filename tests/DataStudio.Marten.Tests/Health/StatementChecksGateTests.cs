@@ -213,6 +213,7 @@ public class StatementChecksGateTests
         context.Health.Report = context.Health.Report with { StatementsMeasuredAt = context.Health.Report.MeasuredAt, Checks = checks };
         await page.Find(".ms-health-statements").ClickAsync();
         page.WaitForAssertion(() => page.Find("#ms-health-statements-note").TextContent.Should().Contain("Statement checks"));
+        page.WaitForAssertion(() => page.Find(".ms-health-statements").HasAttribute("disabled").Should().BeFalse());
 
         return page;
     }
@@ -228,12 +229,31 @@ public class StatementChecksGateTests
             StatementCheck("T02", HealthCheckOutcome.Unavailable, NotInstalled),
             StatementCheck("T22", HealthCheckOutcome.Unavailable, NotInstalled));
 
-        page.Find("#ms-health-statements-note").TextContent.Should().Contain("last tried").And.Contain("none could run").And.NotContain("last ran");
+        page.Find("#ms-health-statements-note").TextContent.Should().Contain("last tried").And.Contain("No statement check could run. " + NotInstalled).And.NotContain("last ran");
 
         var line = page.Find(".ms-health-statements-unread");
         line.GetAttribute("role").Should().Be("status");
         line.TextContent.Should().Be("No statement check could run. " + NotInstalled + " Open Statements");
         line.QuerySelector("a")!.GetAttribute("href").Should().StartWith("postgres/statements?");
+    }
+
+    /// <summary>A run is shared for five minutes: whoever did not press reads why in the button's note, and nothing stands above their findings for it.</summary>
+    [Fact]
+    public async Task Somebody_elses_run_in_which_none_could_run_is_said_in_the_note_alone()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+        context.Health.Report = context.Health.Report with
+        {
+            StatementChecksExist = true,
+            StatementChecksAllowed = true,
+            StatementsMeasuredAt = context.Health.Report.MeasuredAt,
+            Checks = [StatementCheck("T02", HealthCheckOutcome.Unavailable, NotInstalled)],
+        };
+
+        var page = context.Render<HealthPage>();
+
+        page.WaitForAssertion(() => page.Find("#ms-health-statements-note").TextContent.Should().Contain("No statement check could run. " + NotInstalled));
+        page.Find(".ms-health-statements-unread").TextContent.Should().BeEmpty();
     }
 
     [Fact]
