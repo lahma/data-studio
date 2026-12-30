@@ -336,6 +336,53 @@ public sealed class WolverineBrowserTests(BrowserSuiteFixture fixture)
         });
     }
 
+    /// <summary>The middle of each visible item of the Dead letter queue's filter row, and of each filter of its open fold: a label, a box, the Clear button, the fold's summary.</summary>
+    private const string FilterMiddlesScript =
+        """
+        () => {
+            const middles = (selector) => [...document.querySelectorAll(selector)].filter(e => e.checkVisibility()).map(e => {
+                const box = e.getBoundingClientRect();
+                return { name: (e.id || e.textContent).trim().slice(0, 40), middle: box.top + box.height / 2 };
+            });
+            const row = 'form.ms-event-filters > .ms-event-filter ';
+            return {
+                row: middles(row + '.ms-event-filter-label, ' + row + '.ms-input, ' + row + 'a.ms-btn, form.ms-event-filters > .ms-filter-fold:not([open]) > summary'),
+                foldBelow: [...document.querySelectorAll('.ms-filter-fold[open]')].every(f => [...document.querySelectorAll(row + '.ms-input')].every(i => i.getBoundingClientRect().bottom <= f.getBoundingClientRect().top)),
+                sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            };
+        }
+        """;
+
+    /// <summary>
+    /// #358: where the labels stand beside their boxes, every item of the Dead letter queue's filter row is level with the others; opened, More filters takes rows of its own under it.
+    /// </summary>
+    [BrowserFact]
+    public async Task The_dead_letter_queues_filter_row_is_level_at_1920_px_and_more_filters_opens_below_it()
+    {
+        await BrowserScenario.RunAsync(fixture.Browser, "wolverine-filter-row", fixture.Host, "operator", async studio =>
+        {
+            await studio.Page.SetViewportSizeAsync(1920, 1080);
+            await studio.GoAsync(fixture.Host.WolverineUrl("dead-letters"));
+            await SettledAsync(studio, "dead letters");
+
+            JsonElement closed = await studio.Page.EvaluateAsync<JsonElement>(FilterMiddlesScript);
+            (string? Name, double Middle)[] items = [.. closed.GetProperty("row").EnumerateArray().Select(static x => (x.GetProperty("name").GetString(), x.GetProperty("middle").GetDouble()))];
+            string measured = string.Join(", ", items.Select(static x => string.Format(CultureInfo.InvariantCulture, "{0} {1:0.#}", x.Name, x.Middle)));
+
+            items.Should().HaveCount(10, $"four labels, four boxes, Clear and More filters: {measured}");
+            (items.Max(static x => x.Middle) - items.Min(static x => x.Middle)).Should().BeLessThanOrEqualTo(2, $"the items of the row are level: {measured}");
+
+            await studio.Page.Locator(".ms-filter-fold > summary").ClickAsync();
+            await studio.Page.Locator(".ms-filter-fold[open]").WaitForAsync(new LocatorWaitForOptions { Timeout = StudioPage.ContentTimeout });
+
+            JsonElement open = await studio.Page.EvaluateAsync<JsonElement>(FilterMiddlesScript);
+            open.GetProperty("foldBelow").GetBoolean().Should().BeTrue("the opened fold stands under the row");
+            open.GetProperty("sideways").GetBoolean().Should().BeFalse("the page does not scroll sideways");
+
+            studio.AssertClean("measuring the filter row");
+        });
+    }
+
     /// <summary>
     /// WM-14: the header is one row, as tall as the Marten pages' in the same host; no sentence, label or chip is in the code font; a row of a list or an opened finding is at the table's row height (an id, an address and an exception
     /// are one line each); and no table is cut at 1440 px.

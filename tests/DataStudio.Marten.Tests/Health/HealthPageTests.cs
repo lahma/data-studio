@@ -461,7 +461,8 @@ public class HealthPageTests
         var page = context.Render<Overview>();
 
         page.WaitForAssertion(() => page.StatLinkValue("Health").Should().Be("2 checks could not run"));
-        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("2 checks could not run.").And.NotContain("Nothing could be checked");
+        page.Find(".ms-overview-health-empty").TextContent.Should().MatchRegex(@"2 checks could not run\.\s+See what was checked", "a space stands between the sentence and the link (#357)")
+            .And.NotContain("Nothing could be checked");
     }
 
     [Theory]

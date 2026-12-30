@@ -216,6 +216,7 @@ public partial class StylesheetTests
         // Exactly what .ms-dl-page held (UX3-FINAL 7): half the page's gap, and from 1200 px a label beside its box.
         Declaration(".ms-compact-filters", "gap", section).Should().Be("var(--ms-space-sm)");
         string inline = MediaBlock("min-width: 1200px", ".ms-compact-filters .ms-event-filter");
+        inline.Should().MatchRegex(@"\.ms-compact-filters \.ms-event-filters,\s+\.ms-compact-filters \.ms-filter-fold > \.ms-filter-fold-body \{\s+align-items: center;", "with the labels beside the boxes, the items of a row are level by their middles (#358)");
         Declaration(".ms-compact-filters .ms-event-filter", "flex-direction", inline).Should().Be("row");
         Declaration(".ms-compact-filters .ms-event-filter", "align-items", inline).Should().Be("center");
         Declaration(".ms-compact-filters .ms-event-filter", "gap", inline).Should().Be("var(--ms-space-sm)");

@@ -50,11 +50,13 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
                all-clear the visitor has no way to know is false. *@
             <p class="ms-muted ms-overview-health-empty">
                 @HealthPresentation.EmptyGlance(health)
-                @* Never "Nothing to report." while a check could not run: the sweep is incomplete (1.2). *@
+                @* Never "Nothing to report." while a check could not run: the sweep is incomplete (1.2). The spaces are expressions, because Razor drops the white space beside a block. *@
+                @(" ")
                 @if (HealthPresentation.UncheckedNote(health, TopFindings) is { } note)
                 {
                     <span class="ms-overview-health-failed">@note</span>
                 }
+                @(" ")
                 <a href="@HealthLinks.ToPage(Scope)">See what was checked</a>
             </p>
         }

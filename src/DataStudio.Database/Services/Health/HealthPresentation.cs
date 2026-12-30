@@ -104,6 +104,43 @@ internal static class HealthPresentation
     public static string CouldNotRunText(int count) => Count(count, "check") + " could not run";
 
     /// <summary>
+    /// "3 checks could not run: T01, T03 and 1 that you are not shown", the Health page's line above the findings: the count every other surface gives
+    /// (<see cref="CouldNotRunCount" />), with the codes that may be named (<see cref="CouldNotRun" />) and how many may not. <see langword="null" />
+    /// while there is none to name.
+    /// </summary>
+    /// <param name="report">The report.</param>
+    public static string? CouldNotRunNamed(HealthReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        List<string> named = [.. report.Checks.Where(CouldNotRun).Select(static x => x.Code)];
+        if (named.Count == 0)
+        {
+            return null;
+        }
+
+        int count = CouldNotRunCount(report);
+        int unnamed = count - named.Count;
+
+        return CouldNotRunText(count) + ": " + string.Join(", ", named)
+            + (unnamed > 0 ? " and " + unnamed.ToString(CultureInfo.InvariantCulture) + " that you are not shown" : string.Empty);
+    }
+
+    /// <summary>
+    /// Why a run of the statement checks checked nothing: the one reason every one of them gave, or that the list below says why.
+    /// <see langword="null" /> where they have not run, or one of them checked.
+    /// </summary>
+    /// <param name="report">The report, or <see langword="null" />.</param>
+    public static string? NoStatementCheckRan(HealthReport? report)
+    {
+        List<HealthCheckStatus> checks = [.. report?.Checks.Where(static x => x.Tier == HealthCostTier.Statements) ?? []];
+
+        return report?.StatementsMeasuredAt is null || checks.Count == 0 || checks.Any(static x => x.Outcome == HealthCheckOutcome.Checked)
+            ? null
+            : "No statement check could run. " + (SharedReason(checks) ?? "What was checked, below, says why.");
+    }
+
+    /// <summary>
     /// What an Overview's Health section says where it lists no finding, before <see cref="UncheckedNote" />: the withheld findings, otherwise that
     /// nothing could be checked or that there is nothing to report - and nothing of its own while the note has checks that could not run to count.
     /// </summary>
@@ -164,11 +201,13 @@ internal static class HealthPresentation
     {
         ArgumentNullException.ThrowIfNull(report);
 
-        List<string?> reasons = [.. report.Checks.Select(static x => x.Problem ?? x.Note).Distinct(StringComparer.Ordinal)];
-
         return "No check could run in this database, so this says nothing about its health. "
-            + (reasons is [{ Length: > 0 } reason] ? reason : "The list below says why.");
+            + (SharedReason(report.Checks) ?? "The list below says why.");
     }
+
+    /// <summary>The one reason all of <paramref name="checks" /> gave for not checking, or <see langword="null" /> where they gave several or none.</summary>
+    private static string? SharedReason(IEnumerable<HealthCheckStatus> checks) =>
+        checks.Select(static x => x.Problem ?? x.Note).Distinct(StringComparer.Ordinal).ToList() is [{ Length: > 0 } reason] ? reason : null;
 
     /// <summary>A cost tier, in words.</summary>
     public static string TierLabel(HealthCostTier tier) => tier switch

@@ -9017,15 +9017,17 @@ a.ms-row-ref-key:hover {
     gap: var(--ms-space-sm);
 }
 
-/* What a press of Refresh says when the checks did not run again: a line of its own under the header, so the facts and the buttons stay where they were. Empty until
+/* What a press of Refresh says when the checks did not run again, and one of "Run statement checks" when none could run: each a line of its own under the header, so the facts and the buttons stay where they were. Empty until
    then, and out of the column's flow while it is, so that it takes no gap - not display: none, which would keep the press's answer from being announced. */
-.ms-health-refresh-note {
+.ms-health-refresh-note,
+.ms-health-statements-unread {
     font-size: var(--ms-font-size-sm);
     color: var(--ms-color-text-secondary);
     overflow-wrap: anywhere;
 }
 
-.ms-health-refresh-note:empty {
+.ms-health-refresh-note:empty,
+.ms-health-statements-unread:empty {
     position: absolute;
 }
 
@@ -19110,13 +19112,18 @@ dialog.ms-modal::backdrop {
 
 /* A list page that opens with a filter bar, a status line and perhaps a one-line notice must start its list within 300 px. .ms-compact-filters, on the page (.ms-page), is the shape the store kit's Dead letters page took in
    UX3-FINAL 7 and now the Wolverine module's list pages take too: the rows above the list are spaced by half the page's gap, and from 1200 px (the content width at which a filter and its label fit one line; the rail takes
-   240 of it) a filter's label stands beside its box, so the bar is one row of a box's height. Below 1200 px the filters stack as they always did. A label is one line, and a box takes the width of its text field and not the whole
+   240 of it) a filter's label stands beside its box, so the bar is one row of a box's height, its items level by their middles (hung from the bottom edge, a button and the fold's summary stood lower than the labels, #358). Below 1200 px the filters stack as they always did. A label is one line, and a box takes the width of its text field and not the whole
    filter. Nothing is cut and nothing is widened. */
 .ms-compact-filters {
     gap: var(--ms-space-sm);
 }
 
 @media (min-width: 1200px) {
+    .ms-compact-filters .ms-event-filters,
+    .ms-compact-filters .ms-filter-fold > .ms-filter-fold-body {
+        align-items: center;
+    }
+
     .ms-compact-filters .ms-event-filter {
         flex-direction: row;
         align-items: center;

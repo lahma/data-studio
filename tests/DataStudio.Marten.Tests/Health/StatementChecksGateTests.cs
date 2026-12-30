@@ -196,4 +196,90 @@ public class StatementChecksGateTests
         page.WaitForAssertion(() => context.Health.Requests.Should().Contain(static x => x.Statements == HealthDeeperChecks.Run));
         page.WaitForAssertion(() => page.Find("#ms-health-statements-note").TextContent.Should().Contain("last ran"));
     }
+
+    private const string NotInstalled = "pg_stat_statements is not installed in this database.";
+
+    private static HealthCheckStatus StatementCheck(string code, HealthCheckOutcome outcome, string? problem = null) =>
+        new(code, code + " check", HealthArea.Tables.AsInfo(), HealthCostTier.Statements, outcome, 0, null, problem, null, "https://example.invalid/" + code, []);
+
+    private static async Task<IRenderedComponent<HealthPage>> AfterARunAsync(StudioComponentContext context, params HealthCheckStatus[] checks)
+    {
+        context.Health.Report = context.Health.Report with { StatementChecksExist = true, StatementChecksAllowed = true };
+
+        var page = context.Render<HealthPage>();
+        page.WaitForAssertion(() => page.Find(".ms-health-statements").HasAttribute("disabled").Should().BeFalse());
+        page.Find(".ms-health-statements-unread").TextContent.Should().BeEmpty("nothing was tried");
+
+        context.Health.Report = context.Health.Report with { StatementsMeasuredAt = context.Health.Report.MeasuredAt, Checks = checks };
+        await page.Find(".ms-health-statements").ClickAsync();
+        page.WaitForAssertion(() => page.Find("#ms-health-statements-note").TextContent.Should().Contain("Statement checks"));
+        page.WaitForAssertion(() => page.Find(".ms-health-statements").HasAttribute("disabled").Should().BeFalse());
+
+        return page;
+    }
+
+    /// <summary>#359: a press that could check nothing says so and why, and never that the checks ran.</summary>
+    [Fact]
+    public async Task A_run_in_which_no_statement_check_could_run_says_why_and_not_that_they_ran()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+
+        var page = await AfterARunAsync(
+            context,
+            StatementCheck("T02", HealthCheckOutcome.Unavailable, NotInstalled),
+            StatementCheck("T22", HealthCheckOutcome.Unavailable, NotInstalled));
+
+        page.Find("#ms-health-statements-note").TextContent.Should().Contain("last tried").And.Contain("No statement check could run. " + NotInstalled).And.NotContain("last ran");
+
+        var line = page.Find(".ms-health-statements-unread");
+        line.GetAttribute("role").Should().Be("status");
+        line.TextContent.Should().Be("No statement check could run. " + NotInstalled + " Open Statements");
+        line.QuerySelector("a")!.GetAttribute("href").Should().StartWith("postgres/statements?");
+    }
+
+    /// <summary>A run is shared for five minutes: whoever did not press reads why in the button's note, and nothing stands above their findings for it.</summary>
+    [Fact]
+    public async Task Somebody_elses_run_in_which_none_could_run_is_said_in_the_note_alone()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+        context.Health.Report = context.Health.Report with
+        {
+            StatementChecksExist = true,
+            StatementChecksAllowed = true,
+            StatementsMeasuredAt = context.Health.Report.MeasuredAt,
+            Checks = [StatementCheck("T02", HealthCheckOutcome.Unavailable, NotInstalled)],
+        };
+
+        var page = context.Render<HealthPage>();
+
+        page.WaitForAssertion(() => page.Find("#ms-health-statements-note").TextContent.Should().Contain("No statement check could run. " + NotInstalled));
+        page.Find(".ms-health-statements-unread").TextContent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_run_whose_checks_gave_several_reasons_points_at_the_list()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+
+        var page = await AfterARunAsync(
+            context,
+            StatementCheck("T02", HealthCheckOutcome.Unavailable, NotInstalled),
+            StatementCheck("T22", HealthCheckOutcome.Failed, "It failed."));
+
+        page.Find(".ms-health-statements-unread").TextContent.Should().StartWith("No statement check could run. What was checked, below, says why.");
+    }
+
+    [Fact]
+    public async Task A_run_in_which_one_statement_check_ran_last_ran()
+    {
+        await using StudioComponentContext context = await ReadyAsync();
+
+        var page = await AfterARunAsync(
+            context,
+            StatementCheck("T02", HealthCheckOutcome.Checked),
+            StatementCheck("T22", HealthCheckOutcome.Unavailable, NotInstalled));
+
+        page.Find("#ms-health-statements-note").TextContent.Should().Contain("last ran");
+        page.Find(".ms-health-statements-unread").TextContent.Should().BeEmpty();
+    }
 }

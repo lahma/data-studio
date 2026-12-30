@@ -33,6 +33,7 @@ public class HealthNoticesStayTests
         "finding-accepted",
         "action-error",
         "could-not-run",
+        "statements-unread",
         "empty-state",
     ];
 
@@ -92,6 +93,16 @@ public class HealthNoticesStayTests
                 context.Health.Report = context.Health.Report with { Checks = [Check("T07", HealthCheckOutcome.Failed)] };
                 selector = ".ms-health-checks-failed";
                 break;
+            case "statements-unread":
+                context.Health.Report = context.Health.Report with
+                {
+                    StatementChecksExist = true,
+                    StatementChecksAllowed = true,
+                    StatementsMeasuredAt = context.Health.Report.MeasuredAt,
+                    Checks = [Check("T02", HealthCheckOutcome.Unavailable, HealthUnavailableReason.HostChoice) with { Tier = HealthCostTier.Statements }],
+                };
+                selector = ".ms-health-statements-unread:not(:empty)";
+                break;
             default:
                 findings = [];
                 selector = ".ms-health-empty";
@@ -107,6 +118,11 @@ public class HealthNoticesStayTests
         {
             // The mute is the page's own action: its failure is said where the visitor is.
             await page.Find(".ms-health-mute").ClickAsync();
+        }
+        else if (notice == "statements-unread")
+        {
+            // The answer to this visitor's own press.
+            await page.Find(".ms-health-statements").ClickAsync();
         }
 
         page.WaitForAssertion(() => page.FindAll(selector).Should().NotBeEmpty($"the {notice} notice is drawn"), TimeSpan.FromSeconds(5));
@@ -145,6 +161,31 @@ public class HealthNoticesStayTests
         line.TextContent.Should().Contain("3 checks could not run: T02, T03, T04");
         line.TextContent.Should().Contain("What was checked, below, says why");
         line.TextContent.Should().NotContain("T05").And.NotContain("T06").And.NotContain("T07");
+    }
+
+    /// <summary>#356: the line gives the number the empty state and the Overview give, and says how many of it have no name here.</summary>
+    [Fact]
+    public async Task The_line_counts_what_the_empty_state_counts_and_says_how_many_it_does_not_name()
+    {
+        await using StudioComponentContext context = new();
+        await context.ReadyAsync();
+        context.Health.Report = context.Health.Report with
+        {
+            Checks =
+            [
+                Check("T01", HealthCheckOutcome.Checked),
+                Check("T02", HealthCheckOutcome.Failed),
+                Check("T03", HealthCheckOutcome.Unavailable, HealthUnavailableReason.TimedOut),
+                Check("K05", HealthCheckOutcome.Failed) with { BelowGate = "needs ViewDatabaseActivity" },
+            ],
+        };
+
+        var page = context.Render<HealthPage>();
+        page.WaitForAssertion(() => page.FindAll(".ms-health-checks-failed").Should().ContainSingle(), TimeSpan.FromSeconds(5));
+
+        page.Find(".ms-health-checks-failed").TextContent.Trim().Should()
+            .Be("3 checks could not run: T02, T03 and 1 that you are not shown. What was checked, below, says why.");
+        page.Find(".ms-health-empty .ms-empty-description").TextContent.Should().Contain("and 3 could not run");
     }
 
     [Fact]
