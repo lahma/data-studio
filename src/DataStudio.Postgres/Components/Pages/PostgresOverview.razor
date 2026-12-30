@@ -165,11 +165,13 @@
             {
                 <p class="ms-muted ms-overview-health-empty">
                     @HealthPresentation.EmptyGlance(health)
-                    @* Never "Nothing to report." while a check could not run: the sweep is incomplete. *@
+                    @* Never "Nothing to report." while a check could not run: the sweep is incomplete. The spaces are expressions, because Razor drops the white space beside a block. *@
+                    @(" ")
                     @if (HealthPresentation.UncheckedNote(health, TopFindings) is { } note)
                     {
                         <span class="ms-overview-health-failed">@note</span>
                     }
+                    @(" ")
                     <a href="@HealthLinks.ToPage(Descriptor.SourceQueryParameter, State.ActiveScope)">See what was checked</a>
                 </p>
             }

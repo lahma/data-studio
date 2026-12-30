@@ -1,3 +1,18 @@
+# 3.4.3
+
+3.4.3 is a patch release: four small faults on the Health pages, the Overviews and the Wolverine module's filter bars. Nothing a host writes changes, no public type
+or member is added or removed, and the sixteen packages are at 3.4.3.
+
+- **Fixed, Marten and Postgres, *Run statement checks* where none can run:** without `pg_stat_statements` the press changed nothing on the Health page, and the note
+  beside the button said that the checks had run. The page says that no statement check could run and why, with a link to Statements, and the note says when they
+  were tried (#359).
+- **Fixed, every module with a Health page, the number of checks that could not run:** the banner left out the failed checks a visitor is not shown, so it gave another
+  number than the text below it and the Overview. It gives the same one, names the checks the visitor may see and counts the rest: *3 checks could not run: T02, T03 and 1
+  that you are not shown* (#356).
+- **Fixed, Marten and Postgres, the Overview's Health section:** there is a space between its sentences and *See what was checked* (#357).
+- **Fixed, Wolverine and the event stores' Dead letters, the filter bar:** from 1200 px, where a label stands beside its box, *Clear* and *More filters* are level with the
+  rest of the row (#358).
+
 # 3.4.2
 
 3.4.2 is a patch release: the policy that opens the studio is asked in the Blazor circuit as well as on a request, and only the studio's own router draws its pages.

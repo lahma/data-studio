@@ -213,7 +213,7 @@ public class PostgresOverviewAnatomyTests
         page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("2 checks could not run"));
         Tile(page, "Health").TextContent.Should().NotContain("nothing to report");
         Tile(page, "Health").ClassList.Should().Contain("ms-stat-tile-warning");
-        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("2 checks could not run.").And.Contain("See what was checked")
+        page.Find(".ms-overview-health-empty").TextContent.Should().MatchRegex(@"2 checks could not run\.\s+See what was checked", "a space stands between the sentence and the link (#357)")
             .And.NotContain("Nothing to report").And.NotContain("Nothing could be checked");
     }
 
@@ -243,7 +243,7 @@ public class PostgresOverviewAnatomyTests
         var page = context.Render<StudioHome>();
 
         page.WaitForAssertion(() => Tile(page, "Health").TextContent.Should().Contain("1 check could not run"));
-        page.Find(".ms-overview-health-empty").TextContent.Should().Contain("2 findings not shown to you: needs a policy.").And.Contain("1 check could not run.");
+        page.Find(".ms-overview-health-empty").TextContent.Should().MatchRegex(@"2 findings not shown to you: needs a policy\.\s+1 check could not run\.\s+See what was checked");
     }
 
     [Fact]
