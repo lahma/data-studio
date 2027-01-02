@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 
 using DataStudio;
 using DataStudio.Sample.Sqlite;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Sqlite.Auth;
 using DataStudio.Sqlite;
 
@@ -130,7 +131,7 @@ app.MapStaticAssets();
 app.MapDataStudio().RequireAuthorization(SamplePolicies.Studio);
 #endregion
 
-app.MapLogin();
+app.MapLogin("SQLite", "throwaway database files", DevUsers.All, DevUsers.Authenticate);
 
 app.MapGet("/", (HttpContext context, IAntiforgery antiforgery) =>
 {

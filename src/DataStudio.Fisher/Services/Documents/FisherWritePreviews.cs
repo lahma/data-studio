@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
 
 using Fisher.Serialization;
@@ -129,7 +128,7 @@ internal static class FisherWritePreviews
         }
         catch (JsonException exception)
         {
-            reason = FisherWords.WriteEditNotJson(Where(exception), Bounded(exception.Message));
+            reason = FisherWords.WriteEditNotJson(JsonFailurePlace.Of(exception), Bounded(exception.Message));
             return false;
         }
     }
@@ -155,7 +154,7 @@ internal static class FisherWritePreviews
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            string where = Where(exception);
+            string where = JsonFailurePlace.Of(exception);
             document = null!;
             reason = FisherWords.WriteTypeCouldNotBeBuilt(documentType.Name, where, Bounded(exception.Message));
             auditReason = FisherWords.WriteTypeCouldNotBeBuiltAudit(documentType.Name, where, exception.GetType().Name);
@@ -242,32 +241,4 @@ internal static class FisherWritePreviews
     private static string Cap(string value) => WriteAuditText.Sanitize(value, WriteAuditText.MaxTokenLength);
 
     private static string Bounded(string message) => message.Length <= MaxMessageLength ? message : message[..MaxMessageLength] + "…";
-
-    /// <summary>Where in the document a JSON failure happened, when the exception knows.</summary>
-    private static string Where(Exception exception)
-    {
-        if (exception is not JsonException json)
-        {
-            return string.Empty;
-        }
-
-        StringBuilder builder = new();
-
-        if (!string.IsNullOrEmpty(json.Path))
-        {
-            builder.Append(" at ").Append(json.Path);
-        }
-
-        if (json.LineNumber.HasValue)
-        {
-            builder.Append(builder.Length == 0 ? " at " : ", ").Append("line ").Append(json.LineNumber.Value.ToString(CultureInfo.InvariantCulture));
-
-            if (json.BytePositionInLine.HasValue)
-            {
-                builder.Append(", column ").Append(json.BytePositionInLine.Value.ToString(CultureInfo.InvariantCulture));
-            }
-        }
-
-        return builder.ToString();
-    }
 }

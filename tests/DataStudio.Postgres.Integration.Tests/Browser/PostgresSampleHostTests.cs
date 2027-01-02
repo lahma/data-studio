@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 
-using DataStudio.Sample.Postgres.Auth;
+using DataStudio.Sample.Auth;
 
 namespace DataStudio.Postgres.Integration.Tests.Browser;
 

@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
+using DataStudio.Internal;
+
 namespace DataStudio.Kafka.Internal;
 
 /// <summary>
@@ -16,8 +18,7 @@ namespace DataStudio.Kafka.Internal;
 /// <c>KafkaWolverineVersionGuardTests</c> scans the IL to keep it that way.
 /// </para>
 /// <para>
-/// <b>What it compares.</b> The informational versions: when both are Release builds that carry a commit (SourceLink's <c>+&lt;commit&gt;</c>) the
-/// whole strings; otherwise the part before the <c>+</c>.
+/// What is compared is the shared check's (<see cref="PackageBuild" />, compiled into each package from <c>src/Shared/</c>).
 /// </para>
 /// </remarks>
 internal static class KafkaWolverineVersionGuard
@@ -34,75 +35,12 @@ internal static class KafkaWolverineVersionGuard
     /// <param name="self">This assembly, whose version is the one required.</param>
     /// <param name="loadEngine">Loads DataStudio.Kafka.Core; may throw <see cref="FileNotFoundException" />.</param>
     /// <exception cref="InvalidOperationException">DataStudio.Kafka.Core is missing, or is another version.</exception>
-    internal static void Ensure(Assembly self, Func<Assembly> loadEngine)
-    {
-        string? selfVersion = InformationalVersion(self);
-        string required = ReleaseVersion(selfVersion);
-        Assembly loaded;
-
-        try
-        {
-            loaded = loadEngine();
-        }
-        catch (FileNotFoundException e)
-        {
-            throw new InvalidOperationException(KafkaWolverineText.EngineNotDeployed(required, EngineAssemblyName), e);
-        }
-
-        string? loadedVersion = InformationalVersion(loaded);
-        bool bothRelease = IsReleaseBuild(self) && IsReleaseBuild(loaded);
-
-        if (SameBuild(selfVersion, loadedVersion, bothRelease))
-        {
-            return;
-        }
-
-        bool commits = bothRelease && HasBuildMetadata(selfVersion) && HasBuildMetadata(loadedVersion);
-        string shownRequired = commits ? selfVersion! : required;
-        string shownFound = commits ? loadedVersion! : ReleaseVersion(loadedVersion);
-
-        throw new InvalidOperationException(KafkaWolverineText.EngineVersionMismatch(shownRequired, shownFound, required, EngineAssemblyName));
-    }
-
-    /// <summary>Whether two informational versions name the same build (the rule in the remarks).</summary>
-    /// <param name="self">This assembly's informational version.</param>
-    /// <param name="other">The other assembly's informational version.</param>
-    /// <param name="bothRelease">Whether both assemblies say <c>[AssemblyConfiguration("Release")]</c>.</param>
-    internal static bool SameBuild(string? self, string? other, bool bothRelease) =>
-        bothRelease && HasBuildMetadata(self) && HasBuildMetadata(other)
-            ? string.Equals(self, other, StringComparison.Ordinal)
-            : string.Equals(ReleaseVersion(self), ReleaseVersion(other), StringComparison.Ordinal);
-
-    /// <summary>Whether an assembly was built in the Release configuration, as every pack is.</summary>
-    /// <param name="assembly">The assembly.</param>
-    internal static bool IsReleaseBuild(Assembly assembly) =>
-        string.Equals(
-            assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration,
-            "Release",
-            StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>An assembly's informational version as it carries it, or its assembly version when it has none.</summary>
-    /// <param name="assembly">The assembly.</param>
-    internal static string? InformationalVersion(Assembly assembly) =>
-        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        ?? assembly.GetName().Version?.ToString();
-
-    /// <summary>The part of an informational version before the <c>+</c> build metadata, or <c>?</c> for none.</summary>
-    /// <param name="informationalVersion">The version as the assembly carries it.</param>
-    internal static string ReleaseVersion(string? informationalVersion)
-    {
-        if (string.IsNullOrWhiteSpace(informationalVersion))
-        {
-            return "?";
-        }
-
-        int plus = informationalVersion.IndexOf('+', StringComparison.Ordinal);
-
-        return plus < 0 ? informationalVersion : informationalVersion[..plus];
-    }
-
-    private static bool HasBuildMetadata(string? informationalVersion) =>
-        informationalVersion?.Contains('+', StringComparison.Ordinal) == true;
+    internal static void Ensure(Assembly self, Func<Assembly> loadEngine) =>
+        PackageBuild.Ensure(
+            self,
+            loadEngine,
+            static required => KafkaWolverineText.EngineNotDeployed(required, EngineAssemblyName),
+            static (shownRequired, shownFound, required) => KafkaWolverineText.EngineVersionMismatch(shownRequired, shownFound, required, EngineAssemblyName));
 
     /// <summary>Loads DataStudio.Kafka.Core by name - the one place its name meets the loader.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]

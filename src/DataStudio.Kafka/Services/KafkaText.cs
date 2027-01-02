@@ -366,11 +366,6 @@ internal static class KafkaText
             : string.Create(CultureInfo.InvariantCulture, $"position {errors[0].Start + 1}, {errors[0].AuditPhrase}");
     }
 
-    /// <summary>The sentence for a start the engine refused (D-UI decision 11).</summary>
-    /// <param name="refusal">Why.</param>
-    /// <param name="limits">The limits the plan ran under.</param>
-    public static string Refusal(DataStudio.Kafka.Core.Scanning.KafkaScanRefusal refusal, KafkaScanLimits limits) => Refusal(refusal, spent: null);
-
     /// <summary>
     /// The sentence for a start the engine refused, with the allowance that was spent: the process's, or the one a profile gave the cluster (D-M5
     /// decision 4.5). The engine says which (<see cref="DataStudio.Kafka.Core.Scanning.KafkaSpentBudget" />); a refusal that does not says no number, because

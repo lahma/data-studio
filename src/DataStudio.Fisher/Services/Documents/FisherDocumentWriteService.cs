@@ -89,22 +89,15 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         ArgumentNullException.ThrowIfNull(editedJson);
 
         string target = Target(alias, id);
-        FisherResolvedScope resolved = await AuthorizeAsync(StudioCapability.EditDocuments, scope, PreviewAction, target, cancellationToken).ConfigureAwait(false);
-        WritePreview preview;
 
-        try
-        {
-            preview = await PreviewCoreAsync(resolved, alias, id, editedJson, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            gate.RecordFailure(PreviewAction, target, exception, StudioCapability.EditDocuments, resolved.Scope);
-            throw;
-        }
-
-        gate.Record(PreviewAction, target, preview.AuditOutcome, preview.Summary(), StudioCapability.EditDocuments, resolved.Scope);
-
-        return preview;
+        return await GuardedAsync(
+            scope,
+            StudioCapability.EditDocuments,
+            PreviewAction,
+            target,
+            resolved => PreviewCoreAsync(resolved, alias, id, editedJson, cancellationToken),
+            static preview => (preview.AuditOutcome, preview.Summary()),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -123,20 +116,20 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         ArgumentNullException.ThrowIfNull(editedJson);
 
         string target = Target(alias, id);
-        FisherResolvedScope resolved = await AuthorizeAsync(StudioCapability.EditDocuments, scope, SaveAction, target, cancellationToken).ConfigureAwait(false);
-        WriteResult result;
+        string storeKey = "";
 
-        try
-        {
-            result = await SaveCoreAsync(resolved, alias, id, editedJson, expectedToken, acknowledgeDrops, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            gate.RecordFailure(SaveAction, target, exception, StudioCapability.EditDocuments, resolved.Scope);
-            throw;
-        }
-
-        gate.Record(SaveAction, target, result.AuditOutcome, result.IsSaved ? result.Preview?.Summary() ?? "Saved." : result.AuditMessage(), StudioCapability.EditDocuments, resolved.Scope);
+        WriteResult result = await GuardedAsync(
+            scope,
+            StudioCapability.EditDocuments,
+            SaveAction,
+            target,
+            resolved =>
+            {
+                storeKey = resolved.StoreKey;
+                return SaveCoreAsync(resolved, alias, id, editedJson, expectedToken, acknowledgeDrops, cancellationToken);
+            },
+            static saved => (saved.AuditOutcome, saved.IsSaved ? saved.Preview?.Summary() ?? "Saved." : saved.AuditMessage()),
+            cancellationToken).ConfigureAwait(false);
 
         // 9803: the save happened and it lost something. The dialog showed the paths before the click; this is the record that somebody accepted them.
         if (result.IsSaved && result.Preview is { HasDrops: true } preview)
@@ -145,7 +138,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
                 await authorization.UserNameAsync().ConfigureAwait(false),
                 preview.DocumentTypeName ?? alias,
                 id,
-                resolved.StoreKey,
+                storeKey,
                 preview.DroppedPaths.Length,
                 preview.DroppedPathsSummary());
         }
@@ -161,22 +154,15 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         ArgumentNullException.ThrowIfNull(id);
 
         string target = Target(alias, id);
-        FisherResolvedScope resolved = await AuthorizeAsync(StudioCapability.DeleteDocuments, scope, DeleteAction, target, cancellationToken).ConfigureAwait(false);
-        DeleteResult result;
 
-        try
-        {
-            result = await DeleteCoreAsync(resolved, alias, id, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            gate.RecordFailure(DeleteAction, target, exception, StudioCapability.DeleteDocuments, resolved.Scope);
-            throw;
-        }
-
-        gate.Record(DeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, resolved.Scope);
-
-        return result;
+        return await GuardedAsync(
+            scope,
+            StudioCapability.DeleteDocuments,
+            DeleteAction,
+            target,
+            resolved => DeleteCoreAsync(resolved, alias, id, cancellationToken),
+            static result => (result.AuditOutcome, result.Describe()),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -187,22 +173,15 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         ArgumentNullException.ThrowIfNull(id);
 
         string target = Target(alias, id);
-        FisherResolvedScope resolved = await AuthorizeAsync(StudioCapability.DeleteDocuments, scope, UndeleteAction, target, cancellationToken).ConfigureAwait(false);
-        DeleteResult result;
 
-        try
-        {
-            result = await UndeleteCoreAsync(resolved, alias, id, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            gate.RecordFailure(UndeleteAction, target, exception, StudioCapability.DeleteDocuments, resolved.Scope);
-            throw;
-        }
-
-        gate.Record(UndeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, resolved.Scope);
-
-        return result;
+        return await GuardedAsync(
+            scope,
+            StudioCapability.DeleteDocuments,
+            UndeleteAction,
+            target,
+            resolved => UndeleteCoreAsync(resolved, alias, id, cancellationToken),
+            static result => (result.AuditOutcome, result.Describe()),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -590,6 +569,43 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
     private static int DeletedCount(DeleteResult?[] outcomes, int before) => outcomes.Take(before).Count(static x => x is { Changed: true });
 
     // ---- the front door and the read ----
+
+    /// <summary>
+    /// The frame of the operations on one document (hard rule 5): the capability and the scope, then the operation, then the audit - of its outcome, or of the exception it ended with.
+    /// </summary>
+    /// <param name="scope">The scope the visitor asked for.</param>
+    /// <param name="capability">What the operation needs.</param>
+    /// <param name="action">The audit's name for the operation.</param>
+    /// <param name="target">The audit's name for what it acts on.</param>
+    /// <param name="operation">The operation, in the scope that was resolved.</param>
+    /// <param name="audited">What the audit says of a result.</param>
+    /// <param name="cancellationToken">Cancels the authorization.</param>
+    private async Task<TResult> GuardedAsync<TResult>(
+        StudioScope scope,
+        StudioCapability capability,
+        string action,
+        string target,
+        Func<FisherResolvedScope, Task<TResult>> operation,
+        Func<TResult, (StudioActionOutcome Outcome, string Message)> audited,
+        CancellationToken cancellationToken)
+    {
+        FisherResolvedScope resolved = await AuthorizeAsync(capability, scope, action, target, cancellationToken).ConfigureAwait(false);
+        TResult result;
+
+        try
+        {
+            result = await operation(resolved).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            gate.RecordFailure(action, target, exception, capability, resolved.Scope);
+            throw;
+        }
+
+        (StudioActionOutcome outcome, string message) = audited(result);
+        gate.Record(action, target, outcome, message, capability, resolved.Scope);
+        return result;
+    }
 
     private async Task<FisherResolvedScope> AuthorizeAsync(StudioCapability capability, StudioScope scope, string action, string target, CancellationToken cancellationToken)
     {

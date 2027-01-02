@@ -33,7 +33,7 @@ namespace DataStudio.Marten.Services.Events;
 /// aggregator hands the projection.
 /// </para>
 /// <para>
-/// <b>Bounded.</b> A window is <see cref="StepWindowSize" /> events, read with a limit. The events before it are streamed
+/// <b>Bounded.</b> A window is <see cref="StepWalks.WindowSize" /> events, read with a limit. The events before it are streamed
 /// past the fold one at a time and never held - so a step deep in a long stream costs one read of the events before it,
 /// not one round trip each - except for a projection folded from the start, which keeps at most
 /// <see cref="AggregateWalk.FromTheStartLimit" />. Every call runs under <see cref="MartenOptions.QueryTimeout" />, and
@@ -47,12 +47,6 @@ namespace DataStudio.Marten.Services.Events;
 /// </remarks>
 internal sealed partial class EventDataService
 {
-    /// <summary>How many steps one window holds.</summary>
-    internal const int StepWindowSize = 20;
-
-    /// <summary>How many events the search for the next change looks at, at most.</summary>
-    internal const int StepSearchLimit = AggregateStepLimits.SearchLimit;
-
     /// <inheritdoc />
     public async Task<StreamStepWindow> StepAsync(
         StudioScope scope,
@@ -83,19 +77,19 @@ internal sealed partial class EventDataService
 
                 try
                 {
-                    StepRun run = await RunStepsAsync(source, requested, budget.Token).ConfigureAwait(false);
+                    StepRun run = await StepWalks.RunAsync(WalkOf(source), ReaderOf(source), source.Serializer.ToJson, requested, budget.Token).ConfigureAwait(false);
 
                     // The fold threw before the window: the stepper stops on that event, so the window is the one that holds
                     // it - one more walk to it, which folds the same events up to it again.
                     if (run.PrefixFailure is { } stop)
                     {
-                        run = await RunStepsAsync(source, stop, budget.Token).ConfigureAwait(false);
+                        run = await StepWalks.RunAsync(WalkOf(source), ReaderOf(source), source.Serializer.ToJson, stop, budget.Token).ConfigureAwait(false);
                     }
 
                     // Past the stream's last event: the window that holds the last one.
                     else if (run.Steps.Count == 0 && run.Refusal is null && run.LastBefore is { } last)
                     {
-                        run = await RunStepsAsync(source, last, budget.Token).ConfigureAwait(false);
+                        run = await StepWalks.RunAsync(WalkOf(source), ReaderOf(source), source.Serializer.ToJson, last, budget.Token).ConfigureAwait(false);
                     }
 
                     if (run.Steps.Count == 0 && run.Refusal is null && run.LastBefore is null)
@@ -182,7 +176,7 @@ internal sealed partial class EventDataService
 
                 try
                 {
-                    return await SearchAsync(source, after, segments, display, budget.Token).ConfigureAwait(false);
+                    return await StepWalks.SearchAsync(WalkOf(source), ReaderOf(source), after, segments, display, budget.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
@@ -194,145 +188,6 @@ internal sealed partial class EventDataService
         {
             return new StepSearch { Path = display, AfterVersion = after, Error = Describe(scope, exception, "search the stream") };
         }
-    }
-
-    /// <summary>One walk over the stream to the window around <paramref name="target" />, and the window's steps.</summary>
-    private async Task<StepRun> RunStepsAsync(StepSource source, long target, CancellationToken cancellationToken)
-    {
-        long from = ((target - 1) / StepWindowSize * StepWindowSize) + 1;
-        AggregateWalk walk = AggregateStepping.WalkOf(source.Folder, source.Session, source.Serializer, source.StreamId);
-        var run = new StepRun { Mode = walk.Mode, ModeReason = walk.ModeReason };
-
-        // The events before the window, streamed past the fold and never held.
-        if (from > 1)
-        {
-            await foreach (IEvent before in ReadStepEventsAsync(source, source.Query with { Version = from - 1 }, cancellationToken)
-                               .ConfigureAwait(false))
-            {
-                WalkOutcome outcome = await walk.FeedAsync(before, cancellationToken).ConfigureAwait(false);
-                run.LastBefore = before.Version;
-
-                if (outcome.Kind == WalkOutcomeKind.Failed)
-                {
-                    run.PrefixFailure = before.Version;
-                    return run;
-                }
-
-                if (outcome.Kind == WalkOutcomeKind.Refused)
-                {
-                    return run.Refused(walk, outcome.Refusal!, before.Version);
-                }
-            }
-        }
-
-        run.StateBefore = walk.StateJson();
-
-        // The window: at most one more than it shows, so whether there is another is answered without a count.
-        List<IEvent> window = [];
-        await foreach (IEvent next in ReadStepEventsAsync(
-                               source, source.Query with { AfterVersion = from - 1, Limit = StepWindowSize + 1 }, cancellationToken)
-                           .ConfigureAwait(false))
-        {
-            window.Add(next);
-        }
-
-        string? previous = run.StateBefore;
-
-        for (int index = 0; index < Math.Min(StepWindowSize, window.Count); index++)
-        {
-            IEvent next = window[index];
-            WalkOutcome outcome = await walk.FeedAsync(next, cancellationToken).ConfigureAwait(false);
-
-            if (outcome.Kind == WalkOutcomeKind.Refused)
-            {
-                return run.Refused(walk, outcome.Refusal!, next.Version);
-            }
-
-            AggregateStep step = Step(source, next);
-
-            if (outcome.Kind == WalkOutcomeKind.Failed)
-            {
-                run.Steps.Add(step with { Failure = outcome.Failure });
-                run.StoppedAt = next.Version;
-                run.Mode = walk.Mode;
-                run.ModeReason = walk.ModeReason;
-                return run;
-            }
-
-            string? after = walk.StateJson();
-            run.Steps.Add(step with { StateJson = after, Changes = Changes(previous, after) });
-            previous = after;
-        }
-
-        run.HasMore = window.Count > StepWindowSize;
-        run.Mode = walk.Mode;
-        run.ModeReason = walk.ModeReason;
-        return run;
-    }
-
-    /// <summary>The walk for the search: to the version, then on until the value at the path differs or a fold throws.</summary>
-    private async Task<StepSearch> SearchAsync(
-        StepSource source,
-        long after,
-        IReadOnlyList<JsonPathSegment> segments,
-        string display,
-        CancellationToken cancellationToken)
-    {
-        AggregateWalk walk = AggregateStepping.WalkOf(source.Folder, source.Session, source.Serializer, source.StreamId);
-        var found = new StepSearch { Path = display, AfterVersion = after };
-
-        if (after > 0)
-        {
-            await foreach (IEvent before in ReadStepEventsAsync(source, source.Query with { Version = after }, cancellationToken)
-                               .ConfigureAwait(false))
-            {
-                WalkOutcome outcome = await walk.FeedAsync(before, cancellationToken).ConfigureAwait(false);
-
-                if (outcome.Kind == WalkOutcomeKind.Failed)
-                {
-                    // The stepper stops there, so nothing after it changes anything it can show.
-                    return found with { FoundVersion = before.Version, FoundFailure = true };
-                }
-
-                if (outcome.Kind == WalkOutcomeKind.Refused)
-                {
-                    return found with { Refusal = outcome.Refusal };
-                }
-            }
-        }
-
-        string value = StepPaths.ValueAt(walk.StateJson(), segments);
-        long? scanned = null;
-        int count = 0;
-
-        await foreach (IEvent next in ReadStepEventsAsync(
-                               source, source.Query with { AfterVersion = after, Limit = StepSearchLimit }, cancellationToken)
-                           .ConfigureAwait(false))
-        {
-            count++;
-            WalkOutcome outcome = await walk.FeedAsync(next, cancellationToken).ConfigureAwait(false);
-
-            if (outcome.Kind == WalkOutcomeKind.Failed)
-            {
-                return found with { FoundVersion = next.Version, FoundFailure = true };
-            }
-
-            if (outcome.Kind == WalkOutcomeKind.Refused)
-            {
-                return found with { Refusal = outcome.Refusal, ScannedThrough = scanned };
-            }
-
-            string now = StepPaths.ValueAt(walk.StateJson(), segments);
-
-            if (!string.Equals(now, value, StringComparison.Ordinal))
-            {
-                return found with { FoundVersion = next.Version };
-            }
-
-            scanned = next.Version;
-        }
-
-        return found with { ScannedThrough = scanned, ReachedLimit = count >= StepSearchLimit };
     }
 
     /// <summary>
@@ -448,6 +303,11 @@ internal sealed partial class EventDataService
             throw;
         }
     }
+
+    private static AggregateWalk WalkOf(StepSource source) => AggregateStepping.WalkOf(source.Folder, source.Session, source.Serializer, source.StreamId);
+
+    private StepReader ReaderOf(StepSource source) => (after, through, limit, token) =>
+        ReadStepEventsAsync(source, source.Query with { AfterVersion = after, Version = through ?? 0, Limit = limit }, token);
 
     /// <summary>One stream's events for the stepper, streamed through Marten's own event selector as they are read.</summary>
     private async IAsyncEnumerable<IEvent> ReadStepEventsAsync(
@@ -584,29 +444,6 @@ internal sealed partial class EventDataService
         })], null);
     }
 
-    /// <summary>One event as a step, before it is folded: what it is, and its body as the aggregate is handed it.</summary>
-    private static AggregateStep Step(StepSource source, IEvent next) =>
-        new(
-            next.Sequence,
-            next.Version,
-            next.EventTypeName,
-            next.DotNetTypeName,
-            next.Timestamp,
-            next.TenantId,
-            next.Data is null ? null : source.Serializer.ToJson(next.Data));
-
-    /// <summary>How many values differ, by the JSON toolkit's own differ; null when there is no aggregate on one side.</summary>
-    private static int? Changes(string? before, string? after)
-    {
-        if (before is null || after is null)
-        {
-            return null;
-        }
-
-        JsonDiffResult diff = RoundTripDiffer.Diff(before, after);
-        return diff.IsFaulted ? null : diff.Count;
-    }
-
     /// <summary>The studio's query timeout over the whole call - the reads and the fold - linked to the page's own token.</summary>
     private CancellationTokenSource Budget(CancellationToken cancellationToken)
     {
@@ -665,40 +502,5 @@ internal sealed partial class EventDataService
 
         public static StepOpening NotThere(string typeName) =>
             new(typeName, null, null, AggregateMissingReason.StreamMissing);
-    }
-
-    /// <summary>One walk's result: the window's steps, the aggregate before them, and where the walk stopped.</summary>
-    private sealed class StepRun
-    {
-        public List<AggregateStep> Steps { get; } = [];
-
-        public string? StateBefore { get; set; }
-
-        public bool HasMore { get; set; }
-
-        public AggregateStepMode Mode { get; set; }
-
-        public string? ModeReason { get; set; }
-
-        /// <summary>The version of the last event before the window, when there was one.</summary>
-        public long? LastBefore { get; set; }
-
-        /// <summary>The version of an event before the window whose fold threw.</summary>
-        public long? PrefixFailure { get; set; }
-
-        public long? StoppedAt { get; set; }
-
-        public string? Refusal { get; set; }
-
-        public long? RefusedAt { get; set; }
-
-        public StepRun Refused(AggregateWalk walk, string reason, long version)
-        {
-            Refusal = reason;
-            RefusedAt = version;
-            Mode = walk.Mode;
-            ModeReason = walk.ModeReason;
-            return this;
-        }
     }
 }

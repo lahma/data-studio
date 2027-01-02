@@ -232,7 +232,7 @@ retired admin client open a little longer. A read that never completed would hol
 **Logging.** Engine events are 9650 to 9699, under the `DataStudio.Kafka.Core.*` categories; librdkafka's own log lines go to
 9656 at Debug, never to stderr; the Dekaf driver's own client lines go to 9682 at Debug, with a template that names Dekaf (D49: one template per event); a partition the driver stopped reading for good is 9683 ("Data Studio stopped reading {Topic}[{Partition}] of Kafka cluster {Cluster}: {Code}", through `KafkaLogOnce`). An event carries cluster keys, topic names, partitions, offsets, counts, codes and
 exception kinds only - never a predicate, a literal, a key, a header or a value - and every string through `KafkaLogValue`,
-a port of `StudioLogValue` held equal to it by `KafkaLogValueParityTests`.
+which escapes as `StudioLogValue` does: both are compiled with `src/Shared/LogEscape.cs`.
 
 ## D37
 

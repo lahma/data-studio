@@ -1,6 +1,5 @@
 using Marten.Storage;
 
-using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services;
@@ -25,21 +24,18 @@ namespace DataStudio.Marten.Services;
 /// </para>
 /// <para>
 /// Constructed by the service that uses it rather than registered: it holds nothing but that service's
-/// <see cref="StudioAuthorization" /> - the circuit's visitor - and its logger.
+/// <see cref="StudioAuthorization" />: the circuit's visitor.
 /// </para>
 /// </remarks>
 internal sealed class DatabaseReachAuthorization
 {
     private readonly StudioAuthorization authorization;
-    private readonly ILogger logger;
 
-    public DatabaseReachAuthorization(StudioAuthorization authorization, ILogger logger)
+    public DatabaseReachAuthorization(StudioAuthorization authorization)
     {
         ArgumentNullException.ThrowIfNull(authorization);
-        ArgumentNullException.ThrowIfNull(logger);
 
         this.authorization = authorization;
-        this.logger = logger;
     }
 
     /// <summary>Whether any policy would be asked about <paramref name="capability" /> at all.</summary>

@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Tests.Conventions;
 
-/// <summary>One package with a startup guard over the packages it is built on - a database module, or the Postgres engine - as <see cref="ModuleVersionGuardContract{TModule}" /> reads it.</summary>
+/// <summary>One package with a startup guard over the packages it is built on - a module, the Postgres engine, a Kafka driver or the Wolverine adapter - as <see cref="ModuleVersionGuardContract{TModule}" /> reads it.</summary>
 public interface IGuardedModule
 {
     /// <summary>The package's name, as a refusal names it.</summary>
@@ -27,6 +27,15 @@ public interface IGuardedModule
     /// <summary>The method that registers the package's services once the guard has passed.</summary>
     static abstract MethodInfo AddServices { get; }
 
+    /// <summary>The package's other public entry points that call the guard first, each with the method it hands over to.</summary>
+    static virtual (MethodInfo Entry, MethodInfo Body)[] MoreEntries => [];
+
+    /// <summary>
+    /// Whether an entry point may name what is public in a package checked, as a Kafka driver's do: their first parameter is the engine's <c>KafkaEngineOptions</c>. Only what is
+    /// not public is behind the guard then.
+    /// </summary>
+    static virtual bool MayNamePublicTypes => false;
+
     /// <summary>The guard's own check, as <c>Add…()</c> calls it.</summary>
     static abstract void Ensure();
 
@@ -35,11 +44,17 @@ public interface IGuardedModule
 
     /// <summary>The check through the guard's seam.</summary>
     static abstract void Ensure(Assembly guarded, Func<string, Assembly> load);
+
+    /// <summary>The whole refusal of a deployment without <paramref name="missing" />.</summary>
+    static virtual string NotDeployed(string package, string version, string missing, string bringer) =>
+        $"{package} {version} needs {missing} {version} exactly, and this application was deployed without {missing}. The usual cause is a central PackageVersion for " +
+        $"{missing} at another version under CentralPackageTransitivePinningEnabled: NuGet then drops {missing} from the graph without a warning. The packages are released together: pin " +
+        $"{missing} to {version}, or remove its PackageVersion row and let {bringer} bring it.";
 }
 
 /// <summary>
 /// A package's <c>Add…()</c> refuses to start beside another version of those it is built on than its own, or another build of its version, and says why - which is what a central
-/// <c>PackageVersion</c> at another version produces under transitive pinning. One contract for the packages that share the check (<c>src/Shared/ModuleVersionGuard.cs</c>), derived once for each.
+/// <c>PackageVersion</c> at another version produces under transitive pinning. One contract for the packages that share the check (<c>src/Shared/PackageBuild.cs</c>), derived once for each.
 /// </summary>
 /// <remarks>
 /// In a test host the packages are always present and always the same build, so the failures are driven through the guard's seam - the loader is a parameter, and the assemblies are made in
@@ -115,10 +130,7 @@ public abstract class ModuleVersionGuardContract<TModule>
             .Should().Throw<InvalidOperationException>().Which;
 
         refusal.InnerException.Should().BeSameAs(missing);
-        refusal.Message.Should().Be(
-            $"{TModule.PackageName} 3.0.0 needs {missingName} 3.0.0 exactly, and this application was deployed without {missingName}. The usual cause is a central PackageVersion for " +
-            $"{missingName} at another version under CentralPackageTransitivePinningEnabled: NuGet then drops {missingName} from the graph without a warning. The packages are released together: pin " +
-            $"{missingName} to 3.0.0, or remove its PackageVersion row and let {bringer} bring it.");
+        refusal.Message.Should().Be(TModule.NotDeployed(TModule.PackageName, "3.0.0", missingName, bringer));
     }
 
     [Theory]
@@ -188,6 +200,12 @@ public abstract class ModuleVersionGuardContract<TModule>
     [InlineData("0.11.0+5f1c2a9d", "Release", "0.11.1+5f1c2a9d", "Debug", false)]
     [InlineData("0.11.0+5f1c2a9d", null, "0.11.0+0b7e3c41", "Release", true)]
     [InlineData("0.11.0+5f1c2a9d", null, "0.11.0+0b7e3c41", null, true)]
+    // A prerelease is one version for every package, its suffix included.
+    [InlineData("2.0.0-beta.1", "Release", "2.0.0-beta.1", "Release", true)]
+    [InlineData("2.0.0-beta.1+5f1c2a9d", "Release", "2.0.0-beta.1+5f1c2a9d", "Release", true)]
+    [InlineData("2.0.0-beta.1", "Release", "2.0.0", "Release", false)]
+    [InlineData("2.0.0-beta.1", "Release", "2.0.0-beta.2", "Release", false)]
+    [InlineData("2.0.0-beta.1", "Release", "2.0.1-beta.1", "Release", false)]
     public void The_commit_is_compared_only_between_two_release_builds_that_both_carry_one(
         string own, string? ownConfiguration, string other, string? otherConfiguration, bool passes)
     {
@@ -262,40 +280,45 @@ public abstract class ModuleVersionGuardContract<TModule>
     }
 
     /// <summary>
-    /// The public <c>Add…()</c>, the guard's own methods and the shared check's name no type or member of a package checked - in a call, a field, a token or a local - so the JIT can compile
+    /// The public entry points, the guard's own methods and the shared check's name no type or member of a package checked - in a call, a field, a token or a local - so the JIT can compile
     /// them, and the guard can explain, when one is missing or is a build whose members moved.
     /// </summary>
     [Fact]
-    public void Neither_the_Add_method_nor_the_guard_names_a_member_of_a_checked_package()
+    public void Neither_an_entry_point_nor_the_guard_names_a_member_of_a_checked_package()
     {
-        MethodBase[] methods = [TModule.Add, .. GuardIl.MethodsOf(TModule.Guard), .. GuardIl.MethodsOf(SharedCheck)];
+        MethodBase[] methods = [.. Entries.Select(static x => x.Entry), .. GuardIl.MethodsOf(TModule.Guard), .. SharedCheck.SelectMany(GuardIl.MethodsOf)];
 
-        methods.Should().HaveCountGreaterThan(4, "the public method, the guard's check and the shared one are all scanned");
-        methods.SelectMany(static x => GuardIl.Named(x, IsGuarded)).Should().BeEmpty(
+        methods.Should().HaveCountGreaterThan(4, "the public methods, the guard's check and the shared one are all scanned");
+        methods.SelectMany(static x => GuardIl.Named(x, IsGuarded, IsGuardedMember)).Should().BeEmpty(
             "a member of another package here is resolved when the method is compiled - before the guard can run - and a deployment without it then fails with a bare " +
             "FileNotFoundException instead of the guard's reason");
     }
 
-    /// <summary>Anti-vacuity: the scan does see the checked packages' members, in the method that is meant to hold them.</summary>
+    /// <summary>Anti-vacuity: the scan does see the checked packages' members, in the methods that are meant to hold them.</summary>
     [Fact]
     public void The_scan_finds_the_checked_packages_members_where_they_are_meant_to_be()
     {
-        GuardIl.Named(TModule.AddServices, IsGuarded).Should().NotBeEmpty("the package's registration names what it is built on");
+        foreach ((_, MethodInfo body) in Entries)
+        {
+            GuardIl.Named(body, IsGuarded, IsGuardedMember).Should().NotBeEmpty($"{body.Name} names what the package is built on");
+        }
     }
 
     [Fact]
     public void What_names_a_checked_package_is_never_inlined_into_what_runs_before_the_guard()
     {
-        MethodInfo[] methods =
+        // What loads an assembly by name is a method of the shared check, or of a guard that has one package to check.
+        MethodInfo[] loaders =
         [
-            TModule.AddServices,
-            TModule.Guard.GetMethod("Ensure", Type.EmptyTypes)!,
-            SharedCheck.GetMethod("Load", GuardIl.Declared)!,
+            .. SharedCheck.Append(TModule.Guard)
+                .SelectMany(static x => x.GetMethods(GuardIl.Declared))
+                .Where(static x => x.Name.StartsWith("Load", StringComparison.Ordinal)),
         ];
 
-        foreach (MethodInfo method in methods)
+        loaders.Should().NotBeEmpty();
+
+        foreach (MethodInfo method in Entries.Select(static x => x.Body).Append(TModule.Guard.GetMethod("Ensure", Type.EmptyTypes)!).Concat(loaders))
         {
-            method.Should().NotBeNull();
             method.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoInlining).Should().BeTrue(
                 $"{method.Name} must be compiled on its own: inlined, its tokens would be resolved with its caller's");
         }
@@ -303,17 +326,28 @@ public abstract class ModuleVersionGuardContract<TModule>
 
     /// <summary>A guard that is called after the package's services are registered has guarded nothing, and one that is not called at all breaks no test in a host whose versions agree.</summary>
     [Fact]
-    public void The_Add_method_calls_the_guard_before_it_registers_the_package()
+    public void Every_entry_point_calls_the_guard_before_it_registers_the_package()
     {
         MethodInfo ensure = TModule.Guard.GetMethod("Ensure", Type.EmptyTypes)!;
-        List<MemberInfo> calls = [.. GuardIl.CallsIn(TModule.Add)];
 
-        calls.Should().Contain(ensure).And.Contain(TModule.AddServices);
-        calls.IndexOf(ensure).Should().BeLessThan(calls.IndexOf(TModule.AddServices));
+        foreach ((MethodInfo entry, MethodInfo body) in Entries)
+        {
+            List<MemberInfo> calls = [.. GuardIl.CallsIn(entry)];
+
+            calls.Should().Contain(ensure).And.Contain(body);
+            calls.IndexOf(ensure).Should().BeLessThan(calls.IndexOf(body), $"{entry.Name} hands over to {body.Name} only after the guard");
+        }
     }
 
-    /// <summary>The check compiled into the package from <c>src/Shared/</c>: no test project can name it, since it is embedded in its assembly.</summary>
-    private static Type SharedCheck => TModule.ModuleAssembly.GetType("DataStudio.Internal.ModuleVersionGuard", throwOnError: true)!;
+    private static IEnumerable<(MethodInfo Entry, MethodInfo Body)> Entries => TModule.MoreEntries.Prepend((TModule.Add, TModule.AddServices));
+
+    /// <summary>What is compiled into the package from <c>src/Shared/</c>: no test project can name it, since it is embedded in its assembly. Only a package with several to check has the second.</summary>
+    private static IEnumerable<Type> SharedCheck =>
+        new[]
+        {
+            TModule.ModuleAssembly.GetType("DataStudio.Internal.PackageBuild", throwOnError: true)!,
+            TModule.ModuleAssembly.GetType("DataStudio.Internal.ModuleVersionGuard"),
+        }.OfType<Type>();
 
     /// <summary>
     /// A type of a package checked, but <c>DataStudioBuilder</c>: it is a module's <c>Add…()</c>'s own first parameter, which the loader resolves before the body runs whatever the
@@ -321,9 +355,17 @@ public abstract class ModuleVersionGuardContract<TModule>
     /// </summary>
     private static bool IsGuarded(Type type) =>
         !type.IsGenericParameter
-        && type != typeof(DataStudioBuilder)
-        && type.Assembly.GetName().Name is { } assembly
-        && TModule.Required.Any(x => x.Name == assembly);
+        && type.FullName != "DataStudio.DataStudioBuilder"
+        && !(TModule.MayNamePublicTypes && type.IsVisible)
+        && IsRequired(type.Assembly);
+
+    /// <summary>A member that is not public, of a type that is: a Kafka driver's entry point may name the type, and must not touch the member.</summary>
+    private static bool IsGuardedMember(MemberInfo member) =>
+        member.DeclaringType is { } type
+        && IsRequired(type.Assembly)
+        && member is MethodBase { IsPublic: false } or FieldInfo { IsPublic: false };
+
+    private static bool IsRequired(Assembly assembly) => TModule.Required.Any(x => x.Name == assembly.GetName().Name);
 
     private static string Informational(Assembly assembly) =>
         assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? string.Empty;
@@ -373,12 +415,12 @@ internal static class GuardIl
             .Where(static x => x.Code == OpCodes.Call || x.Code == OpCodes.Callvirt || x.Code == OpCodes.Newobj)
             .Select(static x => x.Member);
 
-    /// <summary>Each type or member a method's body names that <paramref name="guarded" /> says is one, as <c>opcode member</c> or <c>local type</c>.</summary>
-    internal static IEnumerable<string> Named(MethodBase method, Func<Type, bool> guarded)
+    /// <summary>Each type a method's body names that <paramref name="guarded" /> says is one, and each member <paramref name="guardedMember" /> does, as <c>opcode member</c> or <c>local type</c>.</summary>
+    internal static IEnumerable<string> Named(MethodBase method, Func<Type, bool> guarded, Func<MemberInfo, bool>? guardedMember = null)
     {
         foreach ((OpCode code, MemberInfo member) in Operands(method))
         {
-            if (TypesOf(member).Any(guarded))
+            if (guardedMember?.Invoke(member) == true || TypesOf(member).Any(guarded))
             {
                 yield return $"{method.Name}: {code.Name} {member.DeclaringType?.Name}::{member}";
             }

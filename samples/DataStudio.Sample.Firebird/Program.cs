@@ -10,6 +10,7 @@ using FirebirdSql.Data.FirebirdClient;
 using DataStudio;
 using DataStudio.Firebird;
 using DataStudio.Sample.Firebird;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Firebird.Auth;
 
 const string ConsoleKey = "studio-console";
@@ -92,7 +93,7 @@ app.MapStaticAssets();
 app.MapDataStudio().RequireAuthorization(SamplePolicies.Studio);
 #endregion
 
-app.MapLogin();
+app.MapLogin("Firebird", "a throwaway database", DevUsers.All, DevUsers.Authenticate);
 
 app.MapGet("/", (HttpContext context, IAntiforgery antiforgery) =>
 {

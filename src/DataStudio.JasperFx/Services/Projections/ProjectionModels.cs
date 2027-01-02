@@ -540,6 +540,30 @@ internal sealed record ProjectionSummary(
     long HighWaterMark = 0,
     IReadOnlyList<ShardProgress>? Shards = null)
 {
+    /// <summary>The summary of what the projections page would draw.</summary>
+    /// <param name="view">The page's own view, its shards worst lag first.</param>
+    public static ProjectionSummary Of(ProjectionsView view)
+    {
+        ShardProgress? worst = view.Progress.Count > 0 ? view.Progress[0] : null;
+
+        return new ProjectionSummary(
+            view.Projections.Count,
+            view.Projections.Count(static x => x.IsAsync),
+            worst?.Lag ?? 0,
+            worst is { Lag: > 0 } ? worst.ShardName : null,
+            view.Progress.Count(static x => x.IsPaused),
+            view.Progress.Count(static x => x.HasFailed),
+            view.Daemon,
+            null,
+            view.HighWaterMark,
+            view.Progress);
+    }
+
+    /// <summary>A summary that could not be read: "cannot report" is a value the Overview draws differently from zero.</summary>
+    /// <param name="reason">Why, in the module's own words.</param>
+    public static ProjectionSummary Unreadable(string reason) =>
+        new(0, 0, 0, null, 0, 0, new DaemonStatus(DaemonHostingState.NotHostedInThisProcess, false, "Unknown", [], false, null, reason), reason);
+
     /// <summary>The colour the Overview tile wears.</summary>
     public LagSeverity Severity => ProjectionLagThresholds.Severity(MaxLag);
 

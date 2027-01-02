@@ -8,6 +8,7 @@ using Marten;
 using DataStudio;
 using DataStudio.Marten;
 using DataStudio.Sample.Marten;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Marten.Auth;
 using DataStudio.Sample.Marten.Generation;
 using DataStudio.Sample.Marten.Domain;
@@ -172,7 +173,7 @@ else
 }
 #endregion
 
-app.MapLogin();
+app.MapLogin("Marten", "a throwaway database", DevUsers.All, DevUsers.Authenticate);
 
 // The default response writer prints only the status word, so whoever can reach /healthz learns Healthy,
 // Degraded or Unhealthy and nothing more; the codes and counts are in the report's data, for a writer the host

@@ -2,6 +2,7 @@ using System.Net;
 
 using DataStudio;
 using DataStudio.Sample.Wolverine;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Wolverine.Auth;
 using DataStudio.Sample.Wolverine.Messaging;
 using DataStudio.Wolverine;
@@ -96,7 +97,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 
 app.MapDataStudio().RequireAuthorization(SamplePolicies.Studio);
-app.MapLogin();
+app.MapLogin("Wolverine", "a throwaway database", DevUsers.All, DevUsers.Authenticate);
 
 app.MapGet("/", (HttpContext context, IAntiforgery antiforgery) =>
 {

@@ -404,15 +404,9 @@ internal sealed class StorageService : IStorageService
     {
         string storeKey = resolved.Source.Key;
         string databaseId = resolved.Target.Identity;
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
 
-        string? expected = postgres?.SqlState switch
-        {
-            PostgresErrorCodes.InsufficientPrivilege => "The studio's Postgres role may not read this database's catalog or statistics.",
-            PostgresErrorCodes.QueryCanceled => "Reading the storage ran out of its statement_timeout; Refresh tries again.",
-            PostgresErrorCodes.LockNotAvailable => "Reading the storage waited too long for a lock; Refresh tries again.",
-            _ => PostgresFailure.IsTimeout(exception) ? "Reading the storage timed out; Refresh tries again." : null,
-        };
+        string? expected = PostgresFailure.ExpectedReason(exception, "The studio's Postgres role may not read this database's catalog or statistics.", "Reading the storage", "Refresh tries again");
 
         if (expected is not null)
         {
@@ -427,10 +421,6 @@ internal sealed class StorageService : IStorageService
         LogLevel level = throttle.WarningOrDebug("Storage.Read", storeKey, databaseId, StudioLogThrottle.KindOf(exception));
         logger.StorageReadFailed(level, exception, storeKey, databaseId, postgres?.SqlState);
 
-        return PostgresFailure.IsConnectionFailure(exception)
-            ? PostgresFailure.CouldNotConnect(exception)
-            : "The storage could not be read" + (postgres is null
-                ? " (" + exception.GetType().Name + ")."
-                : " (SQLSTATE " + postgres.SqlState + ").");
+        return PostgresFailure.CouldNotRead(exception, "The storage");
     }
 }

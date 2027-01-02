@@ -623,15 +623,9 @@ internal sealed class SessionActivityService : ISessionActivityService
     {
         string storeKey = resolved.Source.Key;
         string databaseId = resolved.Target.Identity;
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
 
-        string? expected = postgres?.SqlState switch
-        {
-            PostgresErrorCodes.InsufficientPrivilege => "The studio's Postgres role may not read this database's sessions or locks.",
-            PostgresErrorCodes.QueryCanceled => "Reading the sessions ran out of its statement_timeout; Refresh tries again.",
-            PostgresErrorCodes.LockNotAvailable => "Reading the sessions waited too long for a lock; Refresh tries again.",
-            _ => PostgresFailure.IsTimeout(exception) ? "Reading the sessions timed out; Refresh tries again." : null,
-        };
+        string? expected = PostgresFailure.ExpectedReason(exception, "The studio's Postgres role may not read this database's sessions or locks.", "Reading the sessions", "Refresh tries again");
 
         if (expected is not null)
         {
@@ -646,10 +640,6 @@ internal sealed class SessionActivityService : ISessionActivityService
         LogLevel level = throttle.WarningOrDebug("Sessions.Read", storeKey, databaseId, StudioLogThrottle.KindOf(exception));
         logger.SessionActivityReadFailed(level, exception, storeKey, databaseId, postgres?.SqlState);
 
-        return PostgresFailure.IsConnectionFailure(exception)
-            ? PostgresFailure.CouldNotConnect(exception)
-            : "The sessions could not be read" + (postgres is null
-                ? " (" + exception.GetType().Name + ")."
-                : " (SQLSTATE " + postgres.SqlState + ").");
+        return PostgresFailure.CouldNotRead(exception, "The sessions");
     }
 }

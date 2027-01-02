@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Internal;
 using DataStudio.Kafka.Wolverine.Tests.Support;
@@ -99,14 +101,15 @@ public class WolverineShapeTests
     [Fact]
     public void The_note_names_the_loaded_Wolverines_version_and_this_adapters_own()
     {
-        string wolverine = KafkaWolverineVersionGuard.ReleaseVersion(KafkaWolverineVersionGuard.InformationalVersion(typeof(WolverineOptions).Assembly));
-        string own = KafkaWolverineVersionGuard.ReleaseVersion(KafkaWolverineVersionGuard.InformationalVersion(typeof(WolverineClusterSource).Assembly));
+        string wolverine = ReleaseVersion(typeof(WolverineOptions).Assembly);
+        string own = ReleaseVersion(typeof(WolverineClusterSource).Assembly);
 
-        wolverine.Should().NotBe("?").And.NotContain("+");
-        own.Should().NotBe("?").And.NotContain("+");
         WolverineClusterSource.ShapeRefusal(typeof(Wolverine6Transport), wolverine, own)!.Text
             .Should().StartWith($"Wolverine {wolverine} keeps its Kafka configuration in a form Data Studio {own} cannot read");
     }
+
+    private static string ReleaseVersion(Assembly assembly) =>
+        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 
     // The shape of Wolverine 6's transport: another client's configuration types where 7.x has its own option types (Wolverine 6's were Confluent's).
     private sealed class Wolverine6Options

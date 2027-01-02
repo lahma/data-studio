@@ -222,14 +222,14 @@ public class KafkaProfileAllowanceTests
     [Fact]
     public void A_refusal_that_does_not_say_which_allowance_names_no_number()
     {
-        KafkaText.Refusal(KafkaScanRefusal.OwnerBudgetSpent, new KafkaScanLimits())
+        KafkaText.Refusal(KafkaScanRefusal.OwnerBudgetSpent, spent: null)
             .Should().Be("You have read your hourly allowance. It frees up as the hour rolls on.");
     }
 
     [Fact]
     public void The_text_for_a_profile_refusal_is_neutral_and_names_no_builder()
     {
-        string text = KafkaText.Refusal(KafkaScanRefusal.ProfileForbids, new KafkaScanLimits());
+        string text = KafkaText.Refusal(KafkaScanRefusal.ProfileForbids, spent: null);
 
         text.Should().Be("This cluster's profile does not allow this.").And.NotContain("KafkaClusterBuilder");
         text.Should().NotBe(KafkaText.SearchFailed, "the default arm is not what a profile refusal says");
@@ -240,7 +240,7 @@ public class KafkaProfileAllowanceTests
     {
         foreach (KafkaScanRefusal refusal in Enum.GetValues<KafkaScanRefusal>())
         {
-            KafkaText.Refusal(refusal, new KafkaScanLimits()).Should().NotBe(KafkaText.SearchFailed, refusal.ToString());
+            KafkaText.Refusal(refusal, spent: null).Should().NotBe(KafkaText.SearchFailed, refusal.ToString());
         }
     }
 }

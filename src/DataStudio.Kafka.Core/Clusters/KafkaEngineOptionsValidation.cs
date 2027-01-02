@@ -88,38 +88,44 @@ internal static partial class KafkaEngineOptionsValidation
             problems.Add(KafkaEngineText.ClusterKeyDuplicate(label));
         }
 
-        if (!cluster.Connection.NamesBootstrapServers)
+        ValidateCluster(problems, driver, label, cluster.Connection, cluster.Builder);
+    }
+
+    /// <summary>What a cluster the host registered and one a source contributed are both held to, past their keys.</summary>
+    private static void ValidateCluster(List<string> problems, IKafkaDriver? driver, string label, KafkaClusterConnection connection, KafkaClusterBuilder builder)
+    {
+        if (!connection.NamesBootstrapServers)
         {
             problems.Add(KafkaEngineText.NoBootstrapServers(label));
         }
 
-        driver?.Validate(label, cluster.Connection, problems);
+        driver?.Validate(label, connection, problems);
 
-        string? displayName = cluster.Builder.DisplayNameText;
+        string? displayName = builder.DisplayNameText;
 
         if (displayName is not null && (displayName.Length is < 1 or > 100))
         {
             problems.Add(KafkaEngineText.DisplayNameLength(label));
         }
 
-        string? environment = cluster.Builder.EnvironmentText;
+        string? environment = builder.EnvironmentText;
 
         if (environment is not null && (environment.Length is < 1 or > 40))
         {
             problems.Add(KafkaEngineText.EnvironmentLength(label));
         }
 
-        if (cluster.Builder.ConsumerGroups.Count > MaxConsumerGroups)
+        if (builder.ConsumerGroups.Count > MaxConsumerGroups)
         {
             problems.Add(KafkaEngineText.TooManyConsumerGroups(label, MaxConsumerGroups));
         }
 
-        if (cluster.Builder.ConsumerGroups.Any(static x => string.IsNullOrWhiteSpace(x) || x.Length > 255))
+        if (builder.ConsumerGroups.Any(static x => string.IsNullOrWhiteSpace(x) || x.Length > 255))
         {
             problems.Add(KafkaEngineText.ConsumerGroupIdLength(label));
         }
 
-        foreach (KeyValuePair<string, KafkaTopicBuilder> topic in cluster.Builder.Topics)
+        foreach (KeyValuePair<string, KafkaTopicBuilder> topic in builder.Topics)
         {
             ValidateTopic(problems, label + ": topic", topic.Key, topic.Value);
         }

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
+using DataStudio.Internal;
 using DataStudio.Wolverine.Services;
 
 namespace DataStudio.Wolverine.Internal;
@@ -13,8 +14,8 @@ namespace DataStudio.Wolverine.Internal;
 /// <para>
 /// <b>The shell.</b> The shell grants this assembly its internals, so one skewed assembly is a <see cref="MissingMethodException" /> on the first internal signature that
 /// moved. The nuspec pins the shell exactly, and NuGet enforces that pin everywhere but one place: a central <c>PackageVersion</c> for the shell at another version under
-/// <c>CentralPackageTransitivePinningEnabled</c> drops it from the graph without a diagnostic. The informational versions are compared: when both assemblies are Release
-/// builds and both carry a commit (SourceLink's <c>+&lt;commit&gt;</c>) the whole strings, otherwise the part before the <c>+</c>.
+/// <c>CentralPackageTransitivePinningEnabled</c> drops it from the graph without a diagnostic. What is compared is the shared check's
+/// (<see cref="PackageBuild" />, compiled into each package from <c>src/Shared/</c>).
 /// </para>
 /// <para>
 /// <b>Wolverine.</b> The module runs on the Wolverine the host already loads, so NuGet's floor does not reach it: a host can take an older WolverineFx through a lower pin,
@@ -56,7 +57,11 @@ internal static class WolverineVersionGuard
     /// <exception cref="InvalidOperationException">The shell is missing or another build, or the Wolverine is below the floor or another major.</exception>
     internal static void Ensure(Assembly self, Func<Assembly> loadShell, Func<Assembly> loadWolverine)
     {
-        EnsureShell(self, loadShell);
+        PackageBuild.Ensure(
+            self,
+            loadShell,
+            static required => WolverineText.ShellNotDeployed(required, required),
+            static (shownRequired, shownFound, required) => WolverineText.ShellVersionMismatch(shownRequired, shownRequired, shownFound, required));
 
         Assembly wolverine;
 
@@ -69,7 +74,7 @@ internal static class WolverineVersionGuard
             return;
         }
 
-        Ensure(ParseCore(InformationalVersion(wolverine)), Floor(self), ReleaseVersion(InformationalVersion(self)));
+        Ensure(ParseCore(PackageBuild.InformationalVersion(wolverine)), Floor(self), PackageBuild.ReleaseVersion(self));
     }
 
     /// <summary>The Wolverine check with the loaded version, the build's floor and the module's own version supplied - the seam the tests use.</summary>
@@ -96,38 +101,6 @@ internal static class WolverineVersionGuard
             SupportedMajor.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 
-    /// <summary>The shell: loaded, and the same build as this module's own.</summary>
-    private static void EnsureShell(Assembly self, Func<Assembly> loadShell)
-    {
-        string? own = InformationalVersion(self);
-        string required = ReleaseVersion(own);
-        Assembly loaded;
-
-        try
-        {
-            loaded = loadShell();
-        }
-        catch (FileNotFoundException e)
-        {
-            throw new InvalidOperationException(WolverineText.ShellNotDeployed(required, required), e);
-        }
-
-        string? loadedVersion = InformationalVersion(loaded);
-        bool bothRelease = IsReleaseBuild(self) && IsReleaseBuild(loaded);
-
-        if (SameBuild(own, loadedVersion, bothRelease))
-        {
-            return;
-        }
-
-        // The commits were compared: name them, since the release version may well be the same on both sides.
-        bool commits = bothRelease && HasBuildMetadata(own) && HasBuildMetadata(loadedVersion);
-        string shownRequired = commits ? own! : required;
-        string shownFound = commits ? loadedVersion! : ReleaseVersion(loadedVersion);
-
-        throw new InvalidOperationException(WolverineText.ShellVersionMismatch(shownRequired, shownRequired, shownFound, required));
-    }
-
     /// <summary>The floor this assembly was built with.</summary>
     /// <param name="assembly">This assembly.</param>
     /// <exception cref="InvalidOperationException">The build wrote no floor: a defect of this package, not of the host.</exception>
@@ -140,43 +113,6 @@ internal static class WolverineVersionGuard
 
         return ParseCore(value)
             ?? throw new InvalidOperationException(WolverineText.FloorMissing(FloorMetadataKey, shown));
-    }
-
-    /// <summary>Whether two informational versions name the same build (the rule in the remarks).</summary>
-    /// <param name="self">This module's informational version.</param>
-    /// <param name="other">The other assembly's informational version.</param>
-    /// <param name="bothRelease">Whether both assemblies say <c>[AssemblyConfiguration("Release")]</c>, as every pack does.</param>
-    internal static bool SameBuild(string? self, string? other, bool bothRelease) =>
-        bothRelease && HasBuildMetadata(self) && HasBuildMetadata(other)
-            ? string.Equals(self, other, StringComparison.Ordinal)
-            : string.Equals(ReleaseVersion(self), ReleaseVersion(other), StringComparison.Ordinal);
-
-    /// <summary>Whether an assembly was built in the Release configuration, as every pack is.</summary>
-    /// <param name="assembly">The assembly.</param>
-    internal static bool IsReleaseBuild(Assembly assembly) =>
-        string.Equals(
-            assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration,
-            "Release",
-            StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>An assembly's informational version as it carries it, or its assembly version when it has none.</summary>
-    /// <param name="assembly">The assembly.</param>
-    internal static string? InformationalVersion(Assembly assembly) =>
-        assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        ?? assembly.GetName().Version?.ToString();
-
-    /// <summary>The part of an informational version before the <c>+</c> build metadata, or <c>?</c> for none.</summary>
-    /// <param name="informationalVersion">The version as the assembly carries it.</param>
-    internal static string ReleaseVersion(string? informationalVersion)
-    {
-        if (string.IsNullOrWhiteSpace(informationalVersion))
-        {
-            return "?";
-        }
-
-        int plus = informationalVersion.IndexOf('+', StringComparison.Ordinal);
-
-        return plus < 0 ? informationalVersion : informationalVersion[..plus];
     }
 
     /// <summary>The numeric part of a version string (<c>7.0.0</c> of <c>7.0.0-rc.1+abc</c>), or <see langword="null" /> when there is none.</summary>
@@ -196,9 +132,6 @@ internal static class WolverineVersionGuard
 
     private static string Show(Version version) =>
         version.Revision >= 0 ? version.ToString() : version.Build >= 0 ? version.ToString(3) : version.ToString(2);
-
-    private static bool HasBuildMetadata(string? informationalVersion) =>
-        informationalVersion?.Contains('+', StringComparison.Ordinal) == true;
 
     /// <summary>Loads the shell by name - the one place its name meets the loader.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]

@@ -41,8 +41,6 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 internal sealed class DekafScanReader : IWireScanReader
 {
     private readonly DekafConsumerSettings settings;
-    private readonly string cluster;
-    private readonly DekafClientLoggers loggers;
     private readonly Func<IKafkaConsumer<string, byte[]>> build;
     private readonly DekafOutcomeQueue queue = new();
     private readonly Dictionary<WirePartition, long> next = [];
@@ -63,20 +61,16 @@ internal sealed class DekafScanReader : IWireScanReader
     /// <param name="cluster">The cluster's key.</param>
     /// <param name="loggers">The engine's logger adapter.</param>
     public DekafScanReader(DekafConsumerSettings settings, string cluster, DekafClientLoggers loggers)
-        : this(settings, cluster, loggers, () => BuildChecked(settings, loggers.For(cluster, "scan")))
+        : this(settings, () => BuildChecked(settings, loggers.For(cluster, "scan")))
     {
     }
 
     /// <summary>Builds the consumer with a factory of a test's own: the way a failing rebuild is made without a broker.</summary>
     /// <param name="settings">The consumer's settings.</param>
-    /// <param name="cluster">The cluster's key.</param>
-    /// <param name="loggers">The engine's logger adapter.</param>
     /// <param name="build">Builds one consumer.</param>
-    internal DekafScanReader(DekafConsumerSettings settings, string cluster, DekafClientLoggers loggers, Func<IKafkaConsumer<string, byte[]>> build)
+    internal DekafScanReader(DekafConsumerSettings settings, Func<IKafkaConsumer<string, byte[]>> build)
     {
         this.settings = settings;
-        this.cluster = cluster;
-        this.loggers = loggers;
         this.build = build;
         consumer = Build();
     }

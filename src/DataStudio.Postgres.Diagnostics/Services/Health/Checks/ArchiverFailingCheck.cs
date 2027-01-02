@@ -125,7 +125,7 @@ internal sealed class ArchiverFailingCheck : HealthCheck<ArchiverFailingFacts>
     /// <summary>What the evidence says of a <c>pg_wal</c> read that failed.</summary>
     internal static string DirectoryProblemText(Exception exception) =>
         "could not be read"
-        + ((exception as PostgresException ?? exception.InnerException as PostgresException) is { } postgres
+        + (PostgresFailure.ServerError(exception) is { } postgres
             ? " (SQLSTATE " + postgres.SqlState + ")"
             : PostgresFailure.IsTimeout(exception) || exception is OperationCanceledException ? " (it ran out of time)" : string.Empty)
         + "; R02 judges the archiver's own counters regardless";

@@ -16,8 +16,6 @@ namespace DataStudio.Marten.Tests.Components;
 /// </summary>
 public class TenantsPageMainContentTests
 {
-    private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
-
     private static async Task<StudioComponentContext> StartAsync(TenantOverview overview, bool ready = true, Exception? failure = null)
     {
         FakeTenantOverviewService data = new() { Answer = (_, _) => overview, Failure = failure };

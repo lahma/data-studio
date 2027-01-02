@@ -52,4 +52,10 @@
                           Raises="every host's Confluent.Kafka" AsksFor="Confluent.Kafka $(DataStudioConfluentVersion)" Resolved="another Confluent.Kafka" RecordIn="AGENTS.md, Package budget changes" />
   </ItemGroup>
 
+  <!-- The startup guard's shared source (src/Shared/): compiled into this driver, since it must run before any internal type of the engine is named. -->
+  <ItemGroup>
+    <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
+    <Compile Include="../Shared/PackageBuild.cs" Link="Internal/PackageBuild.cs" />
+  </ItemGroup>
+
 </Project>

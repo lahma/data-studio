@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Text;
+
+using DataStudio.Internal;
 
 namespace DataStudio.Database.Services;
 
@@ -57,18 +58,15 @@ internal static class StudioLogValue
     /// <summary><paramref name="value" />, escaped and bounded at <see cref="MaxLength" />; <see langword="null" /> stays so.</summary>
     /// <param name="value">A name a visitor could have typed.</param>
     [return: NotNullIfNotNull(nameof(value))]
-    public static string? Cap(string? value) => Bounded(value, MaxLength);
+    public static string? Cap(string? value) => LogEscape.Bounded(value, MaxLength);
 
     /// <summary><paramref name="text" />, escaped and bounded at <see cref="MaxTextLength" />; <see langword="null" /> stays so.</summary>
     /// <param name="text">A statement a visitor typed, or a sentence carrying what they typed.</param>
     [return: NotNullIfNotNull(nameof(text))]
-    public static string? CapText(string? text) => Bounded(text, MaxTextLength);
+    public static string? CapText(string? text) => LogEscape.Bounded(text, MaxTextLength);
 
     /// <summary>Whether <paramref name="c" /> is escaped: a control, format or line or paragraph separator character.</summary>
-    internal static bool IsEscaped(char c) => char.GetUnicodeCategory(c) is UnicodeCategory.Control
-        or UnicodeCategory.Format
-        or UnicodeCategory.LineSeparator
-        or UnicodeCategory.ParagraphSeparator;
+    internal static bool IsEscaped(char c) => LogEscape.IsEscaped(c);
 
     /// <summary>
     /// <paramref name="statement" />, escaped, and whole up to <see cref="MaxStatementLength" /> - the statement 9204 says was
@@ -90,20 +88,20 @@ internal static class StudioLogValue
             return null;
         }
 
-        if (statement.Length <= MaxStatementLength && !statement.Any(NeedsEscape))
+        if (statement.Length <= MaxStatementLength && !statement.Any(LogEscape.NeedsEscape))
         {
             return statement;
         }
 
         int budget = MaxStatementLength / 2;
-        (string head, int headEnd) = Forward(statement, 0, budget);
+        (string head, int headEnd) = LogEscape.Forward(statement, 0, budget);
 
         if (headEnd == statement.Length)
         {
             return head;
         }
 
-        (string tail, int tailStart) = Backward(statement, headEnd, budget);
+        (string tail, int tailStart) = LogEscape.Backward(statement, headEnd, budget);
 
         if (tailStart == headEnd)
         {
@@ -114,121 +112,5 @@ internal static class StudioLogValue
             + " … (" + (tailStart - headEnd).ToString("N0", CultureInfo.InvariantCulture)
             + " of " + statement.Length.ToString("N0", CultureInfo.InvariantCulture) + " characters cut) … "
             + tail;
-    }
-
-    /// <summary>Whether <paramref name="c" /> is written as an escape: <see cref="IsEscaped" />, or the escape character itself.</summary>
-    private static bool NeedsEscape(char c) => c == '\\' || IsEscaped(c);
-
-    /// <summary>
-    /// The escaped form of the character at <paramref name="i" /> of <paramref name="value" /> - a whole surrogate pair when it
-    /// starts one - and how many characters of <paramref name="value" /> it stands for.
-    /// </summary>
-    /// <remarks>
-    /// A backslash is doubled (wave 6), so a value that held a backslash and an <c>n</c> reads as <c>\\n</c> and never as the
-    /// escaped line break <c>\n</c>.
-    /// </remarks>
-    private static (string Piece, int Width) Piece(string value, int i)
-    {
-        char c = value[i];
-
-        if (char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
-        {
-            return (value.Substring(i, 2), 2);
-        }
-
-        if (!NeedsEscape(c))
-        {
-            return (c.ToString(), 1);
-        }
-
-        string escaped = c switch
-        {
-            '\\' => "\\\\",
-            '\r' => "\\r",
-            '\n' => "\\n",
-            '\t' => "\\t",
-            _ => "\\u" + ((int) c).ToString("X4", CultureInfo.InvariantCulture),
-        };
-
-        return (escaped, 1);
-    }
-
-    /// <summary>
-    /// The escaped characters of <paramref name="value" /> from <paramref name="start" /> on while they fit in
-    /// <paramref name="budget" />, and the index of the first character left out.
-    /// </summary>
-    private static (string Escaped, int End) Forward(string value, int start, int budget)
-    {
-        StringBuilder safe = new(Math.Min(value.Length - start, budget) + 16);
-        int i = start;
-
-        while (i < value.Length)
-        {
-            (string piece, int width) = Piece(value, i);
-
-            if (safe.Length + piece.Length > budget)
-            {
-                break;
-            }
-
-            safe.Append(piece);
-            i += width;
-        }
-
-        return (safe.ToString(), i);
-    }
-
-    /// <summary>
-    /// The escaped characters at the end of <paramref name="value" />, back to no earlier than <paramref name="floor" />, while
-    /// they fit in <paramref name="budget" />, and the index of the first character kept.
-    /// </summary>
-    private static (string Escaped, int Start) Backward(string value, int floor, int budget)
-    {
-        List<string> pieces = [];
-        int length = 0;
-        int i = value.Length;
-
-        while (i > floor)
-        {
-            // A low surrogate whose high surrogate is also past the floor is one character with it, never half of one.
-            int at = i - 1;
-            if (char.IsLowSurrogate(value[at]) && at - 1 >= floor && char.IsHighSurrogate(value[at - 1]))
-            {
-                at--;
-            }
-
-            (string piece, _) = Piece(value, at);
-
-            if (length + piece.Length > budget)
-            {
-                break;
-            }
-
-            pieces.Add(piece);
-            length += piece.Length;
-            i = at;
-        }
-
-        pieces.Reverse();
-        return (string.Concat(pieces), i);
-    }
-
-    private static string? Bounded(string? value, int max)
-    {
-        if (value is null)
-        {
-            return null;
-        }
-
-        if (value.Length <= max && !value.Any(NeedsEscape))
-        {
-            return value;
-        }
-
-        (string kept, int end) = Forward(value, 0, max);
-
-        return end == value.Length
-            ? kept
-            : kept + "… (" + value.Length.ToString("N0", CultureInfo.InvariantCulture) + " characters)";
     }
 }

@@ -69,10 +69,10 @@ These are what phases 2 to 5 are judged by. A phase that makes a suite slower sa
 
 ## Phase 1: dead code (F10)
 
-- [ ] Remove the six unread fields and their constructor parameters where nothing else takes them. `VisitorSnapshotBuilder` has a test about what its constructor holds (`ConnectionCompareTests`, `SnapshotCompareServiceTests`): read it first.
-- [ ] Remove the ten unused parameters in `src/`. `KafkaText.cs:372` is a words method: check `WordsTests_DataStudioKafka` samples no argument for it before and after.
-- [ ] Remove the unused private members in tests and in `build/` (`Build.SampleProject`; `TestPlan` and `Clean` are Fallout targets reached by name: leave them).
-- [ ] Decide whether `IDE0051`, `IDE0052` and `IDE0060` become errors in `src/` through `.editorconfig`, so the list stays empty. Recommended: yes for `IDE0051` and `IDE0052`; `IDE0060` has false positives on Marten's projection methods (`Apply(OrderPlaced placed)`), so it stays a hint in `samples/` and `tests/`.
+- [x] Remove the six unread fields and their constructor parameters where nothing else takes them (`CapacityReader` still needs its settings in the constructor).
+- [x] Remove the unused parameters in `src/`: nine of the ten. `PostgresDatabases.CreateConnection(usage)` keeps its own: it is `IStudioDatabase`'s member with the provider's type, and the callers say what they open the connection for.
+- [x] Remove the unused private members in tests and in `build/`. Left: `WolverineBrowserTests.NearBudget`, a file another branch is changing. `RuntimeFeature`'s private constructor is not dead: its table is empty by decision, and `MartenRuntimeProbeTests` holds the mechanism.
+- [x] `IDE0052` is an error in `src/` (`.editorconfig`). `IDE0051` is not: all six of its findings there are false (five records' `PrintMembers` and that constructor). `IDE0060` is not either, for Marten's projection methods.
 
 ## Phase 2: one shared test support (F1, F2, F3)
 
@@ -185,7 +185,7 @@ Phases 1, 6, 7, 8 and 9 do not depend on the others and can go first or in paral
 ## Decisions for the owner
 
 1. **D26** (phase 5b): keep the append order, or fold the stylesheet by page behind `@layer` at the next major. Recommended: fold, planned separately.
-2. **Phase 1**: make `IDE0051` and `IDE0052` errors in `src/`. Recommended: yes.
+2. **Phase 1**: *settled 2027-01-02:* `IDE0052` is an error in `src/`; `IDE0051` is not, because every finding it has there is false.
 3. **Phase 2**: shared test source stays linked files with groups (recommended: no new project, no change to the fourteen-project glob of D16), or becomes a `tests/DataStudio.Testing` project. A project would put bUnit and `TestServer` into suites that must not have them, which the fences test.
 4. **Phase 6, first row**: the Kafka guards' sentences stay byte for byte (recommended), or take the shared guard's wording and move four words baselines.
 5. **Phase 9**: where the LF fix lives. *Settled 2027-01-02:* in Fallout, where it is merged already (#771); we take it with the next stable release.

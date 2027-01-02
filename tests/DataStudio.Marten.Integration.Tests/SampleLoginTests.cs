@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
 
 using DataStudio.Sample.Marten;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Marten.Auth;
 
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -38,7 +39,7 @@ public class SampleLoginTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
-        app.MapLogin();
+        app.MapLogin("Marten", "a throwaway database", DevUsers.All, DevUsers.Authenticate);
         return app;
     }
 

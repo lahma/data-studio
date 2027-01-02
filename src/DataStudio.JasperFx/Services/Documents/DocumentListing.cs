@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
 
@@ -82,7 +84,61 @@ internal sealed record DocumentRow
 /// <summary>A JSON property the loaded page suggests as a column, with how often it occurred.</summary>
 /// <param name="Name">The top-level key.</param>
 /// <param name="Frequency">In how many of the page's documents it appeared.</param>
-internal sealed record JsonPropertySuggestion(string Name, int Frequency);
+internal sealed record JsonPropertySuggestion(string Name, int Frequency)
+{
+    /// <summary>How many keys the column chooser offers.</summary>
+    private const int MaxSuggestions = 50;
+
+    /// <summary>
+    /// The top-level JSON keys of the documents on this page, most frequent first.
+    /// </summary>
+    /// <remarks>
+    /// Sampled from what was loaded rather than from the collection: reading every document to find out
+    /// what properties exist is the query the studio is trying to help people avoid, and the page in front
+    /// of the user is a perfectly good sample of the shape they are looking at.
+    /// </remarks>
+    public static IReadOnlyList<JsonPropertySuggestion> Sample(IReadOnlyList<DocumentRow> rows)
+    {
+        Dictionary<string, int> counts = new(StringComparer.Ordinal);
+
+        foreach (DocumentRow row in rows)
+        {
+            if (row.Json is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(row.Json, new JsonDocumentOptions { MaxDepth = 64 });
+
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                foreach (JsonProperty property in document.RootElement.EnumerateObject())
+                {
+                    counts[property.Name] = counts.GetValueOrDefault(property.Name) + 1;
+                }
+            }
+            catch (JsonException)
+            {
+                // A row whose data is not valid JSON is a real thing to find in a database somebody
+                // migrated by hand. It contributes no suggestions and breaks nothing.
+            }
+        }
+
+        return
+        [
+            .. counts
+                .OrderByDescending(static x => x.Value)
+                .ThenBy(static x => x.Key, StringComparer.Ordinal)
+                .Take(MaxSuggestions)
+                .Select(static x => new JsonPropertySuggestion(x.Key, x.Value))
+        ];
+    }
+}
 
 /// <summary>Why a document list is not showing rows.</summary>
 internal enum DocumentListState

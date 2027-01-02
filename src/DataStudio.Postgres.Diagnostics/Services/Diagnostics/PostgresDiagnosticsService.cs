@@ -722,7 +722,7 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
     /// </summary>
     private (PostgresReadOutcome Outcome, string Reason) Failure(string section, Exception exception, ResolvedSource resolved)
     {
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
 
         (PostgresReadOutcome Outcome, string Reason)? expected = postgres?.SqlState switch
         {
@@ -752,7 +752,7 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
 
     private void LogSectionFailure(string section, Exception exception, PostgresDatabaseRef database)
     {
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
         LogLevel level = throttle.WarningOrDebug("Diagnostics." + section, database.Source, database.Database, StudioLogThrottle.KindOf(exception));
 
         logger.DiagnosticsSectionFailed(level, exception, section, database.Source, database.Database, postgres?.SqlState);

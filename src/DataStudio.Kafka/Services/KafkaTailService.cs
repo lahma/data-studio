@@ -169,9 +169,9 @@ internal sealed class KafkaTailService(
 
             if (start.Handle is not { } handle)
             {
-                string text = KafkaTailText.Refusal(start.Refusal ?? KafkaScanRefusal.ShuttingDown, start.SpentBudget);
-                // A process that is shutting down is a state, not a rule of the studio's: failed. The limiter and the budgets are the engine's rules: refused.
-                await NotRunAsync(input, session, text, plan.AuditText, (start.Refusal ?? KafkaScanRefusal.ShuttingDown) == KafkaScanRefusal.ShuttingDown ? StudioActionOutcome.Failed : StudioActionOutcome.Refused).ConfigureAwait(false);
+                KafkaScanRefusal why = start.Refusal ?? KafkaScanRefusal.ShuttingDown;
+                string text = KafkaTailText.Refusal(why, start.SpentBudget);
+                await NotRunAsync(input, session, text, plan.AuditText, KafkaScanRules.OutcomeOf(why)).ConfigureAwait(false);
                 return new KafkaTailStartResult.Refused(text);
             }
 
@@ -258,23 +258,11 @@ internal sealed class KafkaTailService(
         }
 
         // 4. The cluster policy, then the policies for every topic: any refusal refuses the whole tail and names nothing.
-        if (!await authorization.IsAuthorizedAsync(cluster, null, null, cancellationToken).ConfigureAwait(false))
+        if (await authorization.FirstRefusalAsync(cluster, names, [KafkaCapability.SearchRecords, KafkaCapability.LiveTail], cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            actionLog.RecordClusterDenied(cluster, null, topics, authorization.PolicyFor(null) ?? "(none)", KafkaText.TailAction, target, KafkaCapability.LiveTail);
+            actionLog.RecordClusterDenied(cluster, refused.Topic, topics, refused.Policy, KafkaText.TailAction, target, KafkaCapability.LiveTail);
             session?.CountRefusedResume(KafkaText.RequestRefused);
             return (KafkaText.RequestRefused, [], KafkaGrantDecision.EnvelopeOnly);
-        }
-
-        foreach (KafkaTopicName name in names)
-        {
-            if (!await authorization.IsAuthorizedAsync(cluster, name.Value, null, cancellationToken).ConfigureAwait(false)
-                || !await authorization.IsAuthorizedAsync(cluster, name.Value, KafkaCapability.SearchRecords, cancellationToken).ConfigureAwait(false)
-                || !await authorization.IsAuthorizedAsync(cluster, name.Value, KafkaCapability.LiveTail, cancellationToken).ConfigureAwait(false))
-            {
-                actionLog.RecordClusterDenied(cluster, name.Value, topics, authorization.PolicyFor(KafkaCapability.LiveTail) ?? "(none)", KafkaText.TailAction, target, KafkaCapability.LiveTail);
-                session?.CountRefusedResume(KafkaText.RequestRefused);
-                return (KafkaText.RequestRefused, [], KafkaGrantDecision.EnvelopeOnly);
-            }
         }
 
         // 5. What the visitor may read of the records the tail finds (D-PAYLOAD decision 1.2): only a tail whose predicate reads values is refused for it.
@@ -300,25 +288,9 @@ internal sealed class KafkaTailService(
 
     private static string? Bounds(KafkaTailInput input, out KafkaTopicName[] names)
     {
-        names = [];
-
-        if (input.Topics.Count is < 1 or > KafkaText.MaxSearchTopics)
+        if (KafkaScanRules.TopicsProblem(input.Topics, out names) is { } topics)
         {
-            return KafkaText.SearchTopicCount;
-        }
-
-        List<KafkaTopicName> parsed = [];
-        foreach (string topic in input.Topics)
-        {
-            if (!KafkaTopicName.TryCreate(topic, out KafkaTopicName name))
-            {
-                return KafkaText.SearchTopicInvalid;
-            }
-
-            if (!parsed.Contains(name))
-            {
-                parsed.Add(name);
-            }
+            return topics;
         }
 
         if (input.PredicateText is { Length: > KafkaText.MaxPredicateLength })
@@ -326,7 +298,6 @@ internal sealed class KafkaTailService(
             return KafkaText.PredicateTooLong;
         }
 
-        names = [.. parsed];
         return null;
     }
 
@@ -367,16 +338,13 @@ internal sealed class KafkaTailService(
     private void RecordEnd(KafkaTailSession session, KafkaScanStopReason reason)
     {
         KafkaTailInput input = session.Input;
-        StudioActionOutcome outcome = reason is KafkaScanStopReason.Failed or KafkaScanStopReason.Unavailable or KafkaScanStopReason.NotAuthorized
-            ? StudioActionOutcome.Failed
-            : StudioActionOutcome.Succeeded;
 
         actionLog.Record(
             input.Cluster,
             input.Topics,
             KafkaText.TailAction,
             KafkaText.TailTarget(input.Topics),
-            outcome,
+            KafkaScanRules.OutcomeOf(reason),
             session.AuditMessage(reason),
             KafkaCapability.LiveTail);
         logger.TailEnded(

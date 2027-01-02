@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 
 using Marten;
 
@@ -229,7 +228,7 @@ internal sealed class MartenStoreRegistry
 
                 found.Add(serviceType == typeof(IDocumentStore)
                     ? new MartenStoreRegistration(DefaultStoreKey, "Default", serviceType)
-                    : new MartenStoreRegistration(serviceType.Name, DisplayNameFor(serviceType), serviceType));
+                    : new MartenStoreRegistration(serviceType.Name, StoreNaming.DisplayNameFor(serviceType), serviceType));
             }
 
             // The default store first, then the ancillary ones by display name, so the picker's order does
@@ -249,37 +248,6 @@ internal sealed class MartenStoreRegistry
             scanned = found;
             return scanned;
         }
-    }
-
-    /// <summary>
-    /// <c>IInvoicingStore</c> reads as "Invoicing Store": the interface's leading <c>I</c> goes and the
-    /// PascalCase is split, because the type name is a C# convention and the picker is for a person.
-    /// </summary>
-    internal static string DisplayNameFor(Type serviceType)
-    {
-        string name = serviceType.Name;
-        if (name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]))
-        {
-            name = name[1..];
-        }
-
-        StringBuilder display = new(name.Length + 8);
-        for (int i = 0; i < name.Length; i++)
-        {
-            char current = name[i];
-            bool boundary = i > 0
-                && char.IsUpper(current)
-                && (!char.IsUpper(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])));
-
-            if (boundary)
-            {
-                display.Append(' ');
-            }
-
-            display.Append(current);
-        }
-
-        return display.ToString();
     }
 }
 

@@ -46,4 +46,10 @@
     <InternalsVisibleTo Include="DataStudio.Kafka.Wolverine.Tests" />
   </ItemGroup>
 
+  <!-- How a logged value is escaped (src/Shared/): one source for the database packages and the Kafka engine, of which neither references the other. -->
+  <ItemGroup>
+    <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
+    <Compile Include="../Shared/LogEscape.cs" Link="Internal/LogEscape.cs" />
+  </ItemGroup>
+
 </Project>

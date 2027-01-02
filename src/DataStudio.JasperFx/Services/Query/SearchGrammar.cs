@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using DataStudio.Database.Services.Query;
 
@@ -534,7 +533,7 @@ internal static class SearchGrammar
         {
             if (position < text.Length && (text[position] == '"' || text[position] == '\''))
             {
-                if (!TryReadQuoted(text, ref position, out var quoted, out error))
+                if (!QuotedText.TryRead(text, ref position, out var quoted, out error))
                 {
                     path = SearchPath.Empty;
                     return false;
@@ -598,7 +597,7 @@ internal static class SearchGrammar
 
         if (text[position] is '"' or '\'')
         {
-            if (!TryReadQuoted(text, ref position, out var quoted, out error))
+            if (!QuotedText.TryRead(text, ref position, out var quoted, out error))
             {
                 return false;
             }
@@ -619,51 +618,6 @@ internal static class SearchGrammar
 
         token = new ValueToken(text[start..position], false, start);
         return true;
-    }
-
-    private static bool TryReadQuoted(string text, ref int position, out string? value, out SearchGrammarError? error)
-    {
-        var quote = text[position];
-        var start = position;
-        var builder = new StringBuilder();
-
-        position++;
-
-        while (position < text.Length)
-        {
-            var c = text[position];
-
-            if (c == '\\' && position + 1 < text.Length)
-            {
-                builder.Append(text[position + 1]);
-                position += 2;
-                continue;
-            }
-
-            if (c == quote)
-            {
-                // A doubled quote is an escaped quote, the way SQL and CSV both spell it.
-                if (position + 1 < text.Length && text[position + 1] == quote)
-                {
-                    builder.Append(quote);
-                    position += 2;
-                    continue;
-                }
-
-                position++;
-                value = builder.ToString();
-                error = null;
-                return true;
-            }
-
-            builder.Append(c);
-            position++;
-        }
-
-        value = null;
-        error = new SearchGrammarError(
-            $"This {quote} is never closed.", start, Math.Max(text.Length - start, 1));
-        return false;
     }
 
     private static bool IsWordCharacter(string text, int position)

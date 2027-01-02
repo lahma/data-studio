@@ -22,8 +22,6 @@ namespace DataStudio.Marten.Tests.Projections;
 /// </summary>
 public class ProjectionsHealthPageTests
 {
-    private const string ConfirmButton = ".ms-confirm-actions .ms-btn-danger";
-
     private static readonly DateTimeOffset MeasuredAt = new(2026, 10, 15, 9, 0, 0, TimeSpan.Zero);
 
     /// <summary>

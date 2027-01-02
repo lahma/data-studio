@@ -8,7 +8,6 @@ using Marten.Storage;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 
@@ -66,7 +65,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
         {
             ResolvedScope resolved = await circuit.ServiceProvider.GetRequiredService<StudioScopeResolver>()
                 .ResolveAsync(new StudioScope(Store, acmeDatabase.Id.Identity, Acme), null, Token);
-            var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>(), NullLogger.Instance);
+            var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>());
 
             policy.Calls.Clear();
             await reach.RequireWholeDatabaseAsync(resolved, acmeDatabase, StudioCapability.ManageDeadLetters, Token);
@@ -108,7 +107,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
         {
             ResolvedScope resolved = await circuit.ServiceProvider.GetRequiredService<StudioScopeResolver>()
                 .ResolveAsync(new StudioScope(Store, acmeDatabase.Id.Identity, Acme), null, Token);
-            var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>(), NullLogger.Instance);
+            var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>());
 
             Func<Task> asking = () => reach.RequireWholeDatabaseAsync(resolved, acmeDatabase, StudioCapability.ManageDeadLetters, Token);
 
@@ -165,7 +164,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
             {
                 ResolvedScope resolved = await circuit.ServiceProvider.GetRequiredService<StudioScopeResolver>()
                     .ResolveAsync(new StudioScope(Store, database.Id.Identity, name), null, Token);
-                var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>(), NullLogger.Instance);
+                var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>());
 
                 policy.Calls.Clear();
                 await reach.RequireWholeDatabaseAsync(resolved, database, StudioCapability.ManageDeadLetters, Token);

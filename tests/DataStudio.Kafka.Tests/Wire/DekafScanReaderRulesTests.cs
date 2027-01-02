@@ -1,5 +1,4 @@
 using DataStudio.Kafka.Core.Clusters;
-using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf.Wire;
@@ -229,8 +228,6 @@ public class DekafScanReaderRulesTests
 
         using DekafScanReader reader = new(
             settings,
-            "c",
-            new DekafClientLoggers(new KafkaEngineLoggers(NullLoggerFactory.Instance)),
             () => ++builds == 1 ? settings.CreateBuilder(NullLoggerFactory.Instance).Build() : throw new InvalidOperationException("no consumer"));
 
         reader.Failed(new global::Dekaf.Errors.KafkaException(global::Dekaf.Protocol.ErrorCode.UnknownServerError, "dead"));

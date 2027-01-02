@@ -278,8 +278,7 @@ internal sealed record HealthExportSummary
 
     /// <summary>A run the application's stopping cut short: nothing it found is reported half-way.</summary>
     /// <param name="measuredAt">When the run began.</param>
-    /// <param name="text">The studio's words.</param>
-    public static HealthExportSummary Stopping(DateTimeOffset measuredAt, StudioText text) => new()
+    public static HealthExportSummary Stopping(DateTimeOffset measuredAt) => new()
     {
         MeasuredAt = measuredAt,
         Problem = "The application is stopping, so Data Studio did not finish checking",
@@ -288,8 +287,7 @@ internal sealed record HealthExportSummary
     /// <summary>A run that failed in the studio itself. The exception's type is named; its words never are.</summary>
     /// <param name="measuredAt">When the run began.</param>
     /// <param name="exceptionType">The exception's type name, which carries no data.</param>
-    /// <param name="text">The studio's words.</param>
-    public static HealthExportSummary Broken(DateTimeOffset measuredAt, string exceptionType, StudioText text) => new()
+    public static HealthExportSummary Broken(DateTimeOffset measuredAt, string exceptionType) => new()
     {
         MeasuredAt = measuredAt,
         Problem = "Data Studio could not check: its health export failed with " + exceptionType + ", logged as event 9270",

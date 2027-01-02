@@ -341,7 +341,7 @@ internal sealed record PostgresServerFacts(DateTimeOffset ReadAt, int VersionNum
                 logger.LogDebug(exception, "Data Studio could not read the Aurora instance of {DatabaseId}", context.DatabaseId);
             }
 
-            PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+            PostgresException? postgres = PostgresFailure.ServerError(exception);
 
             return facts with
             {

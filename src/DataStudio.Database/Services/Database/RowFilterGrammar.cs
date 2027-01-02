@@ -349,7 +349,7 @@ internal static class RowFilterGrammar
         {
             quoted = true;
 
-            if (!TryReadQuoted(text, ref position, out column, out error))
+            if (!QuotedText.TryRead(text, ref position, out column, out error))
             {
                 return false;
             }
@@ -431,7 +431,7 @@ internal static class RowFilterGrammar
         if (text[position] is '"' or '\'')
         {
             quoted = true;
-            return TryReadQuoted(text, ref position, out value, out error);
+            return QuotedText.TryRead(text, ref position, out value, out error);
         }
 
         quoted = false;
@@ -444,50 +444,6 @@ internal static class RowFilterGrammar
 
         value = text[start..position];
         return true;
-    }
-
-    private static bool TryReadQuoted(string text, ref int position, out string? value, out SearchGrammarError? error)
-    {
-        char quote = text[position];
-        int start = position;
-        var builder = new StringBuilder();
-
-        position++;
-
-        while (position < text.Length)
-        {
-            char c = text[position];
-
-            if (c == '\\' && position + 1 < text.Length)
-            {
-                builder.Append(text[position + 1]);
-                position += 2;
-                continue;
-            }
-
-            if (c == quote)
-            {
-                if (position + 1 < text.Length && text[position + 1] == quote)
-                {
-                    builder.Append(quote);
-                    position += 2;
-                    continue;
-                }
-
-                position++;
-                value = builder.ToString();
-                error = null;
-                return true;
-            }
-
-            builder.Append(c);
-            position++;
-        }
-
-        value = null;
-        error = new SearchGrammarError("This " + quote + " is never closed.", start, Math.Max(text.Length - start, 1));
-        position = text.Length;
-        return false;
     }
 
     private static void SkipWhitespace(string text, ref int position)

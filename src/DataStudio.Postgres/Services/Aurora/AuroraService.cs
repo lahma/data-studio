@@ -198,12 +198,9 @@ internal sealed class AuroraService : IAuroraService
                 logger.LogDebug(exception, "Data Studio did not read the Aurora facts of {DatabaseId}", StudioLogValue.Cap(whole.DatabaseId));
             }
 
-            PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
             return new AuroraView
             {
-                Refused = PostgresFailure.IsConnectionFailure(exception)
-                    ? PostgresFailure.CouldNotConnect(exception)
-                    : "The server's version and platform could not be read" + (postgres is null ? " (" + exception.GetType().Name + ")." : " (SQLSTATE " + postgres.SqlState + ")."),
+                Refused = PostgresFailure.CouldNotRead(exception, "The server's version and platform"),
             };
         }
 
@@ -235,7 +232,7 @@ internal sealed class AuroraService : IAuroraService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+            PostgresException? postgres = PostgresFailure.ServerError(exception);
 
             if (logger.IsEnabled(LogLevel.Debug))
             {

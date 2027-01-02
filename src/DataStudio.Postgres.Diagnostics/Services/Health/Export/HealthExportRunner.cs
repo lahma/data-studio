@@ -293,7 +293,7 @@ internal sealed class HealthExportRunner
             // A fault in the studio itself. The endpoint is told the exception's type and nothing it said: its
             // message could name a schema, a table or a connection, and the endpoint has no visitor to ask.
             ReportFailure(exception);
-            summary = HealthExportSummary.Broken(started, exception.GetType().Name, Text);
+            summary = HealthExportSummary.Broken(started, exception.GetType().Name);
         }
 
         lock (gate)
@@ -438,7 +438,7 @@ internal sealed class HealthExportRunner
         if (stopping.IsCancellationRequested)
         {
             // A run the application's stopping cut short is said as that, not as databases that were slow.
-            return HealthExportSummary.Stopping(started, settings.Text);
+            return HealthExportSummary.Stopping(started);
         }
 
         (IReadOnlyList<HealthExportDatabaseResult> latest, int skipped) = rotation.Collect(listed, attempted, plan.RunsKept);

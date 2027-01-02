@@ -6,6 +6,7 @@ using Marten;
 
 using DataStudio;
 using DataStudio.Sample.Kafka;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Kafka.Auth;
 using DataStudio.Sample.Kafka.Kafka;
 using DataStudio.Sample.Kafka.Wolverine;
@@ -162,7 +163,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 
 app.MapDataStudio().RequireAuthorization(SamplePolicies.Studio);
-app.MapLogin();
+app.MapLogin("Kafka", "a throwaway database", DevUsers.All, DevUsers.Authenticate);
 
 app.MapGet("/", (HttpContext context, IAntiforgery antiforgery) =>
 {

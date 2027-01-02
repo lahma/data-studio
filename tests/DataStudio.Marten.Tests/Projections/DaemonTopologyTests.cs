@@ -29,8 +29,6 @@ public class DaemonTopologyTests
 {
     private const string Unreachable = "Host=marten-studio-topology.invalid;Database=topology;Username=none;Password=none;Timeout=2";
 
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     /// <summary>
     /// INT-W1, H1's rule: a projection the circuit named is the visitor's text until the daemon has looked it up, so the
     /// rewind's topology refusal carries it escaped and bounded, as H1 has a refusal carry a projection name, and 9209 log

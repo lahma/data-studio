@@ -220,13 +220,14 @@ internal sealed class KafkaSearchService(
 
             if (start.Handle is not { } handle)
             {
-                string text = KafkaText.Refusal(start.Refusal ?? KafkaScanRefusal.ShuttingDown, start.SpentBudget);
-                // A process that is shutting down is a state, not a rule of the studio's: failed. The limiter and the budgets are the engine's rules: refused.
-                await NotRunAsync(input, text, plan.AuditText, (start.Refusal ?? KafkaScanRefusal.ShuttingDown) == KafkaScanRefusal.ShuttingDown ? StudioActionOutcome.Failed : StudioActionOutcome.Refused).ConfigureAwait(false);
+                KafkaScanRefusal why = start.Refusal ?? KafkaScanRefusal.ShuttingDown;
+                string text = KafkaText.Refusal(why, start.SpentBudget);
+                await NotRunAsync(input, text, plan.AuditText, KafkaScanRules.OutcomeOf(why)).ConfigureAwait(false);
                 return new KafkaSearchStartResult.Refused(text);
             }
 
-            return new KafkaSearchStartResult.Running(new KafkaSearchRun(handle, plan, result => RecordScan(input, plan, user, result)));
+            KafkaRecordedSearch search = new(input.Cluster, input.Cluster.Cluster, input.Topics, input.From, input.To, Action, KafkaText.SearchTarget(input.Topics, input.From, input.To));
+            return new KafkaSearchStartResult.Running(new KafkaSearchRun(handle, plan, result => KafkaScanRules.RecordSearch(actionLog, logger, search, plan, user, result)));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -273,20 +274,10 @@ internal sealed class KafkaSearchService(
         }
 
         // 3. The cluster policy, then both policies for every topic: any refusal refuses the whole request and names nothing.
-        if (!await authorization.IsAuthorizedAsync(cluster, null, null, cancellationToken).ConfigureAwait(false))
+        if (await authorization.FirstRefusalAsync(cluster, names, [KafkaCapability.SearchRecords], cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            actionLog.RecordClusterDenied(cluster, null, topics, authorization.PolicyFor(null) ?? "(none)", Action, target, KafkaCapability.SearchRecords);
+            actionLog.RecordClusterDenied(cluster, refused.Topic, topics, refused.Policy, Action, target, KafkaCapability.SearchRecords);
             return (KafkaText.SearchNamesRefusedTopic, [], KafkaGrantDecision.EnvelopeOnly);
-        }
-
-        foreach (KafkaTopicName name in names)
-        {
-            if (!await authorization.IsAuthorizedAsync(cluster, name.Value, null, cancellationToken).ConfigureAwait(false)
-                || !await authorization.IsAuthorizedAsync(cluster, name.Value, KafkaCapability.SearchRecords, cancellationToken).ConfigureAwait(false))
-            {
-                actionLog.RecordClusterDenied(cluster, name.Value, topics, authorization.PolicyFor(KafkaCapability.SearchRecords) ?? "(none)", Action, target, KafkaCapability.SearchRecords);
-                return (KafkaText.SearchNamesRefusedTopic, [], KafkaGrantDecision.EnvelopeOnly);
-            }
         }
 
         // 4. What the visitor may read of the records the search finds (D-PAYLOAD decision 1.2): only a search that reads values is refused for it.
@@ -310,25 +301,9 @@ internal sealed class KafkaSearchService(
 
     private static string? Bounds(KafkaSearchInput input, out KafkaTopicName[] names)
     {
-        names = [];
-
-        if (input.Topics.Count is < 1 or > KafkaText.MaxSearchTopics)
+        if (KafkaScanRules.TopicsProblem(input.Topics, out names) is { } topics)
         {
-            return KafkaText.SearchTopicCount;
-        }
-
-        List<KafkaTopicName> parsed = [];
-        foreach (string topic in input.Topics)
-        {
-            if (!KafkaTopicName.TryCreate(topic, out KafkaTopicName name))
-            {
-                return KafkaText.SearchTopicInvalid;
-            }
-
-            if (!parsed.Contains(name))
-            {
-                parsed.Add(name);
-            }
+            return topics;
         }
 
         if (new KafkaWindow(input.From, input.To).Problem is { } problem)
@@ -341,7 +316,6 @@ internal sealed class KafkaSearchService(
             return KafkaText.PredicateTooLong;
         }
 
-        names = [.. parsed];
         return null;
     }
 
@@ -368,41 +342,5 @@ internal sealed class KafkaSearchService(
 
         actionLog.Record(input.Cluster, input.Topics, Action, target, outcome, reason, KafkaCapability.SearchRecords);
         logger.SearchNotRun(user, string.Join(", ", input.Topics), input.Cluster.Cluster, input.Cluster.TenantId, reason, predicate);
-    }
-
-    /// <summary>Records a search that ran, once, when it ended: the ring entry and event 9600. Needs nothing from a scope that may be disposing.</summary>
-    private void RecordScan(KafkaSearchInput input, KafkaScanPlan plan, string user, KafkaScanResult? result)
-    {
-        string target = KafkaText.SearchTarget(input.Topics, input.From, input.To);
-
-        if (result is null)
-        {
-            const string Reason = "The search ended without a result.";
-            actionLog.Record(input.Cluster, input.Topics, Action, target, StudioActionOutcome.Failed, Reason, KafkaCapability.SearchRecords);
-            logger.SearchNotRun(user, string.Join(", ", input.Topics), input.Cluster.Cluster, input.Cluster.TenantId, Reason, plan.AuditText);
-            return;
-        }
-
-        // The broker's own refusal of READ (NotAuthorized) is a scan that ran and failed: the studio's own guards answered before it started.
-        StudioActionOutcome outcome = result.StopReason is KafkaScanStopReason.Failed or KafkaScanStopReason.Unavailable or KafkaScanStopReason.NotAuthorized
-            ? StudioActionOutcome.Failed
-            : StudioActionOutcome.Succeeded;
-        bool readValues = plan.ReadsValues && plan.Request.Grant.HasFlag(KafkaReadGrant.Payload);
-        string message = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{KafkaDisplay.Count(result.Records, "record")} and {KafkaDisplay.Bytes(result.Bytes)} read; stopped by {result.StopReason}{result.PruningAuditText}{result.IndexAuditText}; predicate: {plan.AuditText}{(readValues ? "; values read" : string.Empty)}");
-
-        actionLog.Record(input.Cluster, input.Topics, Action, target, outcome, message, readValues ? KafkaCapability.ReadPayloads : KafkaCapability.SearchRecords);
-        logger.SearchRan(
-            user,
-            string.Join(", ", input.Topics),
-            input.Cluster.Cluster,
-            input.Cluster.TenantId,
-            input.From,
-            input.To,
-            result.Records,
-            result.Bytes,
-            result.StopReason.ToString(),
-            plan.AuditText);
     }
 }

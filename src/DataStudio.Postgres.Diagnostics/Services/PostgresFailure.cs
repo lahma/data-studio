@@ -223,4 +223,42 @@ internal static class PostgresFailure
         string clause = CouldNotConnectClause(exception);
         return char.ToUpperInvariant(clause[0]) + clause[1..] + ".";
     }
+
+    /// <summary>The server's own error that <paramref name="exception" /> is or wraps, or <see langword="null" />.</summary>
+    /// <param name="exception">The failure.</param>
+    public static PostgresException? ServerError(Exception exception) => exception as PostgresException ?? exception.InnerException as PostgresException;
+
+    /// <summary>
+    /// Whether a failed read is a state a page expects and a log line at Debug is enough for: no right to read, a cancelled statement, a lock it waited too long for, or a timeout (<see cref="IsTimeout" />).
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    public static bool IsExpected(Exception exception) =>
+        ServerError(exception)?.SqlState is PostgresErrorCodes.InsufficientPrivilege or PostgresErrorCodes.QueryCanceled or PostgresErrorCodes.LockNotAvailable
+        || IsTimeout(exception);
+
+    /// <summary>The sentence for a read that failed as <see cref="IsExpected" /> says, or <see langword="null" /> for any other failure. Never Postgres' own words, which could name what the visitor may not see.</summary>
+    /// <param name="exception">The failure.</param>
+    /// <param name="denied">The whole sentence when the role may not read this.</param>
+    /// <param name="reading">What was read, as the sentence's subject: <c>Reading the sessions</c>.</param>
+    /// <param name="again">When it is read again, as the sentence's last clause without its full stop.</param>
+    public static string? ExpectedReason(Exception exception, string denied, string reading, string again) => ServerError(exception)?.SqlState switch
+    {
+        PostgresErrorCodes.InsufficientPrivilege => denied,
+        PostgresErrorCodes.QueryCanceled => reading + " ran out of its statement_timeout; " + again + ".",
+        PostgresErrorCodes.LockNotAvailable => reading + " waited too long for a lock; " + again + ".",
+        _ => IsTimeout(exception) ? reading + " timed out; " + again + "." : null,
+    };
+
+    /// <summary><see cref="ExpectedReason(Exception, string, string, string)" /> for a section the engine reads at every interval.</summary>
+    /// <param name="exception">The failure.</param>
+    public static string? ExpectedReason(Exception exception) =>
+        ExpectedReason(exception, "The role the studio reads as may not read this (SQLSTATE 42501).", "The read", "it is tried again at the next interval");
+
+    /// <summary>The sentence for a read that failed in any other way: that the studio could not connect, or that it could not be read, with the SQLSTATE or the exception's type.</summary>
+    /// <param name="exception">The failure.</param>
+    /// <param name="subject">What was read, as the sentence's subject: <c>The sessions</c>.</param>
+    public static string CouldNotRead(Exception exception, string subject) =>
+        IsConnectionFailure(exception)
+            ? CouldNotConnect(exception)
+            : subject + " could not be read" + (ServerError(exception) is { } postgres ? " (SQLSTATE " + postgres.SqlState + ")." : " (" + exception.GetType().Name + ").");
 }

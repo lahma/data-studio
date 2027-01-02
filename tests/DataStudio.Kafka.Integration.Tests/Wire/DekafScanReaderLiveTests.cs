@@ -1,7 +1,6 @@
 using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
-using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf.Wire;
 using DataStudio.Kafka.Integration.Tests.Support;
@@ -25,8 +24,6 @@ namespace DataStudio.Kafka.Integration.Tests.Wire;
 [Collection(KafkaCollections.V4)]
 public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     private static DekafScanReader Open(LiveContractCluster cluster, KafkaScanLimits? limits = null) =>
         (DekafScanReader) cluster.Wire.OpenReader(new WireReaderOptions(Guid.NewGuid(), WireIsolation.ReadCommitted, limits ?? new KafkaScanLimits()));
 
@@ -179,9 +176,8 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
         if (LoadedDekaf.IsAtLeast(1, 32, 0))
         {
             DekafConsumerSettings settings = ConsumerSettings();
-            DekafClientLoggers loggers = new(new KafkaEngineLoggers(NullLoggerFactory.Instance));
 
-            using DekafScanReader plain = new(settings, "live", loggers, () =>
+            using DekafScanReader plain = new(settings, () =>
             {
                 global::Dekaf.Consumer.IKafkaConsumer<string, byte[]> consumer = settings.CreateBuilder(NullLoggerFactory.Instance).WithAllowAutoCreateTopics(true).Build();
                 consumer.InitializeAsync().AsTask().GetAwaiter().GetResult();

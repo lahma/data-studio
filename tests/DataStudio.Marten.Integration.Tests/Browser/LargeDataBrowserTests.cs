@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using DataStudio.Marten.Integration.Tests.Generation;
-using DataStudio.Sample.Marten.Auth;
+using DataStudio.Sample.Auth;
 
 using Microsoft.Playwright;
 

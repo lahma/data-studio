@@ -185,63 +185,15 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         ArgumentNullException.ThrowIfNull(editedJson);
 
         var target = Target(alias, id);
-        var resolved = await AuthorizeAsync(scope, StudioCapability.EditDocuments, PreviewAction, target, cancellationToken)
-            .ConfigureAwait(false);
 
-        WritePreview preview;
-
-        try
-        {
-            var described = TryFindTarget(resolved, alias);
-
-            if (described.Target is null)
-            {
-                preview = WritePreview.Refused(alias, id, described.Refusal!, editedJson: editedJson);
-            }
-            else if (MartenProjectionOwnership.IsProjectionOwned(described.Target.Mapping))
-            {
-                // Before a connection: the mapping alone says an edit would move the revision past the stream.
-                preview = WritePreview.Refused(
-                    alias,
-                    id,
-                    ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, id),
-                    editedJson: editedJson,
-                    documentTypeName: described.Target.TypeName,
-                    auditReason: ProjectionOwnedDocuments.AuditReason);
-            }
-            else
-            {
-                await using var connection = await OpenReadConnectionAsync(resolved, cancellationToken).ConfigureAwait(false);
-                var writeTarget = await ReconcileAsync(described.Target, connection, cancellationToken).ConfigureAwait(false);
-
-                var load = await LoadAsync(connection, writeTarget, id, resolved.TenantId, cancellationToken)
-                    .ConfigureAwait(false);
-
-                preview = load switch
-                {
-                    { Error: not null } => WritePreview.Refused(
-                        alias, id, load.Error, editedJson: editedJson, documentTypeName: writeTarget.TypeName),
-                    { Row: null } => WritePreview.NotFound(alias, id, writeTarget.TypeName),
-                    _ => await PreviewRowAsync(writeTarget, alias, id, editedJson, load.Row!, resolved, cancellationToken)
-                        .ConfigureAwait(false),
-                };
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            audit.RecordFailure(PreviewAction, target, ex, StudioCapability.EditDocuments, resolved.Scope);
-            throw;
-        }
-
-        audit.Record(
+        return await GuardedAsync(
+            scope,
+            StudioCapability.EditDocuments,
             PreviewAction,
             target,
-            preview.AuditOutcome,
-            preview.Summary(),
-            StudioCapability.EditDocuments,
-            resolved.Scope);
-
-        return preview;
+            resolved => PreviewCoreAsync(resolved, alias, id, editedJson, cancellationToken),
+            static preview => (preview.AuditOutcome, preview.Summary()),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -259,29 +211,15 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         ArgumentNullException.ThrowIfNull(editedJson);
 
         var target = Target(alias, id);
-        var resolved = await AuthorizeAsync(scope, StudioCapability.EditDocuments, SaveAction, target, cancellationToken)
-            .ConfigureAwait(false);
 
-        WriteResult result;
-
-        try
-        {
-            result = await SaveCoreAsync(resolved, alias, id, editedJson, expectedToken, acknowledgeDrops, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            audit.RecordFailure(SaveAction, target, ex, StudioCapability.EditDocuments, resolved.Scope);
-            throw;
-        }
-
-        audit.Record(
+        WriteResult result = await GuardedAsync(
+            scope,
+            StudioCapability.EditDocuments,
             SaveAction,
             target,
-            result.AuditOutcome,
-            result.IsSaved ? result.Preview?.Summary() ?? "Saved." : result.AuditMessage(),
-            StudioCapability.EditDocuments,
-            resolved.Scope);
+            resolved => SaveCoreAsync(resolved, alias, id, editedJson, expectedToken, acknowledgeDrops, cancellationToken),
+            static saved => (saved.AuditOutcome, saved.IsSaved ? saved.Preview?.Summary() ?? "Saved." : saved.AuditMessage()),
+            cancellationToken).ConfigureAwait(false);
 
         // 9211: the save happened and it lost something. The dialog showed the paths before the click;
         // this is the record that somebody accepted them, and it is the only place the list survives.
@@ -309,23 +247,15 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         ArgumentException.ThrowIfNullOrWhiteSpace(alias);
 
         var target = Target(alias, id);
-        var resolved = await AuthorizeAsync(scope, StudioCapability.DeleteDocuments, DeleteAction, target, cancellationToken)
-            .ConfigureAwait(false);
 
-        DeleteResult result;
-
-        try
-        {
-            result = await DeleteCoreAsync(resolved, alias, id, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            audit.RecordFailure(DeleteAction, target, ex, StudioCapability.DeleteDocuments, resolved.Scope);
-            throw;
-        }
-
-        audit.Record(DeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, resolved.Scope);
-        return result;
+        return await GuardedAsync(
+            scope,
+            StudioCapability.DeleteDocuments,
+            DeleteAction,
+            target,
+            resolved => DeleteCoreAsync(resolved, alias, id, cancellationToken),
+            static result => (result.AuditOutcome, result.Describe()),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -339,23 +269,15 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         ArgumentException.ThrowIfNullOrWhiteSpace(alias);
 
         var target = Target(alias, id);
-        var resolved = await AuthorizeAsync(scope, StudioCapability.DeleteDocuments, UndeleteAction, target, cancellationToken)
-            .ConfigureAwait(false);
 
-        DeleteResult result;
-
-        try
-        {
-            result = await UndeleteCoreAsync(resolved, alias, id, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            audit.RecordFailure(UndeleteAction, target, ex, StudioCapability.DeleteDocuments, resolved.Scope);
-            throw;
-        }
-
-        audit.Record(UndeleteAction, target, result.AuditOutcome, result.Describe(), StudioCapability.DeleteDocuments, resolved.Scope);
-        return result;
+        return await GuardedAsync(
+            scope,
+            StudioCapability.DeleteDocuments,
+            UndeleteAction,
+            target,
+            resolved => UndeleteCoreAsync(resolved, alias, id, cancellationToken),
+            static result => (result.AuditOutcome, result.Describe()),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -373,30 +295,14 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             CultureInfo.InvariantCulture,
             $"{WriteAuditText.Sanitize(alias, WriteAuditText.MaxTokenLength)} ({ids.Count} ids)");
 
-        var resolved = await AuthorizeAsync(scope, StudioCapability.DeleteDocuments, BulkDeleteAction, target, cancellationToken)
-            .ConfigureAwait(false);
-
-        BulkDeleteResult result;
-
-        try
-        {
-            result = await BulkDeleteCoreAsync(resolved, alias, ids, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            audit.RecordFailure(BulkDeleteAction, target, ex, StudioCapability.DeleteDocuments, resolved.Scope);
-            throw;
-        }
-
-        audit.Record(
+        return await GuardedAsync(
+            scope,
+            StudioCapability.DeleteDocuments,
             BulkDeleteAction,
             target,
-            result.AuditOutcome,
-            result.Summary(),
-            StudioCapability.DeleteDocuments,
-            resolved.Scope);
-
-        return result;
+            resolved => BulkDeleteCoreAsync(resolved, alias, ids, cancellationToken),
+            static result => (result.AuditOutcome, result.Summary()),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -693,6 +599,48 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     /// <param name="Preview">What the save would do.</param>
     /// <param name="Document">The deserialized document, or <see langword="null" /> when the preview is not ready.</param>
     internal readonly record struct PreviewResult(WritePreview Preview, object? Document);
+
+    private async Task<WritePreview> PreviewCoreAsync(
+        ResolvedScope resolved,
+        string alias,
+        string id,
+        string editedJson,
+        CancellationToken cancellationToken)
+    {
+        var described = TryFindTarget(resolved, alias);
+
+        if (described.Target is null)
+        {
+            return WritePreview.Refused(alias, id, described.Refusal!, editedJson: editedJson);
+        }
+
+        if (MartenProjectionOwnership.IsProjectionOwned(described.Target.Mapping))
+        {
+            // Before a connection: the mapping alone says an edit would move the revision past the stream.
+            return WritePreview.Refused(
+                alias,
+                id,
+                ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, id),
+                editedJson: editedJson,
+                documentTypeName: described.Target.TypeName,
+                auditReason: ProjectionOwnedDocuments.AuditReason);
+        }
+
+        await using var connection = await OpenReadConnectionAsync(resolved, cancellationToken).ConfigureAwait(false);
+        var writeTarget = await ReconcileAsync(described.Target, connection, cancellationToken).ConfigureAwait(false);
+
+        var load = await LoadAsync(connection, writeTarget, id, resolved.TenantId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return load switch
+        {
+            { Error: not null } => WritePreview.Refused(
+                alias, id, load.Error, editedJson: editedJson, documentTypeName: writeTarget.TypeName),
+            { Row: null } => WritePreview.NotFound(alias, id, writeTarget.TypeName),
+            _ => await PreviewRowAsync(writeTarget, alias, id, editedJson, load.Row!, resolved, cancellationToken)
+                .ConfigureAwait(false),
+        };
+    }
 
     /// <summary>
     /// Builds the preview for a row that is there, once its concrete type is settled, and lays Marten's own preview of
@@ -1213,6 +1161,43 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
 
         return BulkDeleteResult.Completed([.. outcomes]);
+    }
+
+    /// <summary>
+    /// The frame of every operation here (hard rule 5): the capability and the scope, then the operation, then the audit - of its outcome, or of the exception it ended with.
+    /// </summary>
+    /// <param name="scope">The scope the visitor asked for.</param>
+    /// <param name="capability">What the operation needs.</param>
+    /// <param name="action">The audit's name for the operation.</param>
+    /// <param name="target">The audit's name for what it acts on.</param>
+    /// <param name="operation">The operation, in the scope that was resolved.</param>
+    /// <param name="audited">What the audit says of a result.</param>
+    /// <param name="cancellationToken">Cancels the authorization.</param>
+    private async Task<TResult> GuardedAsync<TResult>(
+        StudioScope scope,
+        StudioCapability capability,
+        string action,
+        string target,
+        Func<ResolvedScope, Task<TResult>> operation,
+        Func<TResult, (StudioActionOutcome Outcome, string Message)> audited,
+        CancellationToken cancellationToken)
+    {
+        ResolvedScope resolved = await AuthorizeAsync(scope, capability, action, target, cancellationToken).ConfigureAwait(false);
+        TResult result;
+
+        try
+        {
+            result = await operation(resolved).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            audit.RecordFailure(action, target, exception, capability, resolved.Scope);
+            throw;
+        }
+
+        (StudioActionOutcome outcome, string message) = audited(result);
+        audit.Record(action, target, outcome, message, capability, resolved.Scope);
+        return result;
     }
 
     /// <summary>
@@ -1941,7 +1926,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (JsonException ex)
         {
-            reason = "That is not valid JSON" + Where(ex) + ": " + ex.Message;
+            reason = "That is not valid JSON" + JsonFailurePlace.Of(ex) + ": " + ex.Message;
             return false;
         }
     }
@@ -1995,41 +1980,10 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             document = null!;
-            reason = $"'{documentType.Name}' could not be built from this JSON{Where(ex)}: {ex.Message}";
-            auditReason = $"'{documentType.Name}' could not be built from this JSON{Where(ex)} ({ex.GetType().Name}).";
+            reason = $"'{documentType.Name}' could not be built from this JSON{JsonFailurePlace.Of(ex)}: {ex.Message}";
+            auditReason = $"'{documentType.Name}' could not be built from this JSON{JsonFailurePlace.Of(ex)} ({ex.GetType().Name}).";
             return false;
         }
-    }
-
-    /// <summary>Where in the document a JSON failure happened, when the exception knows.</summary>
-    private static string Where(Exception exception)
-    {
-        if (exception is not JsonException json)
-        {
-            return string.Empty;
-        }
-
-        var builder = new StringBuilder();
-
-        if (!string.IsNullOrEmpty(json.Path))
-        {
-            builder.Append(" at ").Append(json.Path);
-        }
-
-        if (json.LineNumber.HasValue)
-        {
-            builder.Append(builder.Length == 0 ? " at " : ", ")
-                .Append("line ")
-                .Append(json.LineNumber.Value.ToString(CultureInfo.InvariantCulture));
-
-            if (json.BytePositionInLine.HasValue)
-            {
-                builder.Append(", column ")
-                    .Append(json.BytePositionInLine.Value.ToString(CultureInfo.InvariantCulture));
-            }
-        }
-
-        return builder.ToString();
     }
 
     /// <summary>

@@ -204,7 +204,7 @@ internal sealed class LinqQueryService : ILinqQueryService
         this.logger = logger;
         this.services = services;
         this.hypothetical = hypothetical;
-        reach = new DatabaseReachAuthorization(authorization, logger);
+        reach = new DatabaseReachAuthorization(authorization);
     }
 
     // ---------------------------------------------------------------------------------------------------

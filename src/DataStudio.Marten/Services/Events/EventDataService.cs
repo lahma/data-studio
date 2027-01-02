@@ -125,7 +125,7 @@ internal sealed partial class EventDataService : IEventDataService
         this.logger = logger;
         this.groups = groups;
         this.flows = flows;
-        reach = new DatabaseReachAuthorization(authorization, logger);
+        reach = new DatabaseReachAuthorization(authorization);
     }
 
     private int CommandTimeoutSeconds => (int) Math.Ceiling(options.Value.QueryTimeout.TotalSeconds);

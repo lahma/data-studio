@@ -1895,17 +1895,13 @@ internal sealed class StatementsService : IStatementsService
     {
         string storeKey = resolved.Source.Key;
         string databaseId = resolved.Target.Identity;
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
 
         // Each studio's own template, called with the throttle's level right here, as every other throttled event's caller
         // does: LogLevelsTests follows a level back to where it was computed, and cannot through a dispatcher's parameter.
         LogLevel level = throttle.WarningOrDebug("Statements.Read", storeKey, databaseId, StudioLogThrottle.KindOf(exception));
         logger.StatementsReadFailed(level, exception, storeKey, databaseId, postgres?.SqlState);
 
-        return PostgresFailure.IsConnectionFailure(exception)
-            ? PostgresFailure.CouldNotConnect(exception)
-            : "The statements could not be read" + (postgres is null
-                ? " (" + exception.GetType().Name + ")."
-                : " (SQLSTATE " + postgres.SqlState + ").");
+        return PostgresFailure.CouldNotRead(exception, "The statements");
     }
 }

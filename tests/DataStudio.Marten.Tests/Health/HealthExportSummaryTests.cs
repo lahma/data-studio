@@ -245,7 +245,7 @@ public class HealthExportSummaryTests
         HealthExportSummary.NotRegistered(Now, DataStudio.Marten.Services.MartenText.Instance).Describe(TimeSpan.FromSeconds(60)).Should().Contain("services.AddDataStudio().AddMarten()");
         HealthExportSummary.NoStores(Now, DataStudio.Marten.Services.MartenText.Instance).Level.Should().Be(HealthExportLevel.Degraded);
 
-        HealthExportSummary broken = HealthExportSummary.Broken(Now, nameof(InvalidOperationException), DataStudio.Marten.Services.MartenText.Instance);
+        HealthExportSummary broken = HealthExportSummary.Broken(Now, nameof(InvalidOperationException));
         broken.Level.Should().Be(HealthExportLevel.Degraded);
         broken.Describe(TimeSpan.FromSeconds(60)).Should().Be(
             "Data Studio could not check: its health export failed with InvalidOperationException, logged as event 9270. Refreshed after 60 s, served for at most 120 s.");

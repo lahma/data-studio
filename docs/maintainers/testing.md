@@ -77,8 +77,7 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
      names a removed product; `EngineLogEventsTests` pins the Kafka engine's ids and levels; `LogLevelsTests` reads every partial of `StudioLog` and `MartenLog` and names
      every Warning, Error and Critical with its reason (a throttled event has no dispatcher, because the level must be the throttle's at the call);
      `RefusalLogValuesTests` holds every audit and refusal log value, and every direct Warning that names a route value, to `StudioLogValue`, and holds 9204 to
-     the whole statement that ran (`KafkaRefusalLogValuesTests` for the Kafka module's, `KafkaLogValueParityTests` holds its copy of `StudioLogValue` equal to the
-     original); `MuteKeyHashTests` holds the mute list to the HMAC.
+     the whole statement that ran (`KafkaRefusalLogValuesTests` for the Kafka module's); `MuteKeyHashTests` holds the mute list to the HMAC.
    - **Composition** (D30, D34): `StudioModuleCompositionTests` (the composed descriptor, its refusals and its order, over fake modules in the Postgres suite),
      `MartenModuleCompositionTests` (the Marten module's two page roots and its seams), `StudioRouteTableModuleTests` and `StudioRouteTableTests` (the route table: roots, collisions and
      the 404), `KafkaOnlyRailRoutesTests`, `PostgresRailRoutesTests`, `MartenRailRoutesTests` and `KafkaRailRoutesTests` (every rail route and link constant of a module is a

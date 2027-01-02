@@ -164,7 +164,7 @@ internal static class FirebirdTokenizer
 
         if (c == '\'')
         {
-            return Quoted(text, at, end, at, '\'') is { } stop ? Token(FirebirdTokenKind.Literal, text, at, stop) : null;
+            return Quoted(text, end, at, '\'') is { } stop ? Token(FirebirdTokenKind.Literal, text, at, stop) : null;
         }
 
         if (c == '"')
@@ -179,7 +179,7 @@ internal static class FirebirdTokenizer
 
         if ((c is 'x' or 'X') && following == '\'')
         {
-            return Quoted(text, at, end, at + 1, '\'') is { } stop ? Token(FirebirdTokenKind.Literal, text, at, stop) : null;
+            return Quoted(text, end, at + 1, '\'') is { } stop ? Token(FirebirdTokenKind.Literal, text, at, stop) : null;
         }
 
         if (char.IsAsciiLetter(c) || c == '_')
@@ -214,7 +214,7 @@ internal static class FirebirdTokenizer
     }
 
     /// <summary>The end of a quoted run whose opening quote is at <paramref name="open" />, a doubled quote being one of it; <see langword="null" /> when it never closes.</summary>
-    private static int? Quoted(string text, int start, int end, int open, char quote)
+    private static int? Quoted(string text, int end, int open, char quote)
     {
         int at = open + 1;
 
@@ -239,7 +239,7 @@ internal static class FirebirdTokenizer
 
     private static FirebirdToken? QuotedName(string text, int at, int end)
     {
-        if (Quoted(text, at, end, at, '"') is not { } stop || stop == at + 2)
+        if (Quoted(text, end, at, '"') is not { } stop || stop == at + 2)
         {
             return null;
         }

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 
+using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
 using DataStudio.Services;
 
@@ -106,6 +107,43 @@ internal sealed class KafkaAuthorization(
             Refuse(exception, trace, cluster.Cluster);
             return false;
         }
+    }
+
+    /// <summary>
+    /// The cluster policy, then for each topic the cluster policy and the policy of every capability used, one question at a time. Any refusal is a refusal of the whole request, so the first one is the answer:
+    /// what was refused and by which policy, for the audit only - a page names nothing of it. <see langword="null" /> when everything is allowed.
+    /// </summary>
+    /// <param name="cluster">The cluster entry.</param>
+    /// <param name="topics">Every topic the request names.</param>
+    /// <param name="capabilities">The capabilities the request uses, the one it is about last: a refused topic is recorded with that one's policy.</param>
+    /// <param name="cancellationToken">Cancels the evaluation.</param>
+    public async Task<KafkaRefusedScope?> FirstRefusalAsync(
+        KafkaClusterEntry cluster,
+        IReadOnlyList<KafkaTopicName> topics,
+        KafkaCapability[] capabilities,
+        CancellationToken cancellationToken)
+    {
+        if (!await IsAuthorizedAsync(cluster, null, null, cancellationToken).ConfigureAwait(false))
+        {
+            return new KafkaRefusedScope(null, PolicyFor(null) ?? "(none)");
+        }
+
+        foreach (KafkaTopicName topic in topics)
+        {
+            bool allowed = await IsAuthorizedAsync(cluster, topic.Value, null, cancellationToken).ConfigureAwait(false);
+
+            foreach (KafkaCapability capability in capabilities)
+            {
+                allowed = allowed && await IsAuthorizedAsync(cluster, topic.Value, capability, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!allowed)
+            {
+                return new KafkaRefusedScope(topic.Value, PolicyFor(capabilities[^1]) ?? "(none)");
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The same question for a caller that already holds the principal and names the entry by its parts (the audit gate).</summary>
@@ -409,3 +447,8 @@ internal sealed class KafkaAuthorization(
         logger.ClusterPolicyFailed(level, exception, trace.Policy, cluster);
     }
 }
+
+/// <summary>What <see cref="KafkaAuthorization.FirstRefusalAsync" /> found refused.</summary>
+/// <param name="Topic">The topic, or <see langword="null" /> for the cluster itself.</param>
+/// <param name="Policy">The policy that refused, as the audit names it.</param>
+internal sealed record KafkaRefusedScope(string? Topic, string Policy);

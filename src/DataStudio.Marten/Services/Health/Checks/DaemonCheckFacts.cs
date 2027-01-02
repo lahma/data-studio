@@ -467,10 +467,10 @@ internal sealed record DaemonInProcess(
         cancellationToken.ThrowIfCancellationRequested();
 
         // Once per sweep: D02 and D05 both ask, each with the store's async shards.
-        return context.Shared(SharedKey, token => ReadOnceAsync(context, shards, token));
+        return context.Shared(SharedKey, _ => ReadOnceAsync(context, shards));
     }
 
-    private static async Task<DaemonInProcess> ReadOnceAsync(HealthCheckContext context, IReadOnlyList<string> shards, CancellationToken cancellationToken)
+    private static async Task<DaemonInProcess> ReadOnceAsync(HealthCheckContext context, IReadOnlyList<string> shards)
     {
         Dictionary<string, Exception> exceptions = new(StringComparer.OrdinalIgnoreCase);
         foreach ((string shard, ShardState state) in context.Services.GetService<StudioLiveState>()?.Latest(context.StoreKey, context.DatabaseId)

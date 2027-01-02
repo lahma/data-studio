@@ -119,29 +119,14 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
             FisherResolvedScope resolved = await scopes.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
             ProjectionsView view = await ViewAsync(resolved, cancellationToken).ConfigureAwait(false);
 
-            ShardProgress? worst = view.Progress.Count > 0 ? view.Progress[0] : null;
-
-            return new ProjectionSummary(
-                view.Projections.Count,
-                view.Projections.Count(static x => x.IsAsync),
-                worst?.Lag ?? 0,
-                worst is { Lag: > 0 } ? worst.ShardName : null,
-                view.Progress.Count(static x => x.IsPaused),
-                view.Progress.Count(static x => x.HasFailed),
-                view.Daemon,
-                null,
-                view.HighWaterMark,
-                view.Progress);
+            return ProjectionSummary.Of(view);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // "Cannot report" is a value the Overview draws differently from zero, and the sentence is the studio's: never the failure's own words.
             string reason = FisherWords.SummaryUnreadable(exception.GetType().Name);
 
-            return new ProjectionSummary(
-                0, 0, 0, null, 0, 0,
-                new DaemonStatus(DaemonHostingState.NotHostedInThisProcess, false, "Unknown", [], false, null, reason),
-                reason);
+            return ProjectionSummary.Unreadable(reason);
         }
     }
 
