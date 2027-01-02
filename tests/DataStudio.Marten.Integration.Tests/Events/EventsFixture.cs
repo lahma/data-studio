@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using JasperFx;
 using JasperFx.Events.Daemon;
@@ -107,19 +106,6 @@ internal partial class PoisonProjection : EventProjection
     /// <summary>Throws, every time.</summary>
     public static PoisonNote Create(PoisonPill pill) =>
         throw new InvalidOperationException("PoisonProjection refuses to apply " + pill.Reason);
-}
-
-/// <summary>The visitor an integration test runs as.</summary>
-/// <remarks>
-/// The studio reads the principal from <see cref="AuthenticationStateProvider" /> and never from an
-/// <c>HttpContext</c>, because a rendered studio is a circuit. With no policy configured nothing asks,
-/// but the service still has to be resolvable.
-/// </remarks>
-internal sealed class StubAuthenticationStateProvider : AuthenticationStateProvider
-{
-    public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-        Task.FromResult(new AuthenticationState(
-            new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
 }
 
 /// <summary>
@@ -364,7 +350,7 @@ internal sealed class EventsFixture : IAsyncDisposable
 
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddSingleton(store);
 
         services.AddDataStudio().AddMarten(options =>

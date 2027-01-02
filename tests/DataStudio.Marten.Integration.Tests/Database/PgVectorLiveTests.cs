@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
@@ -394,7 +393,7 @@ public class PgVectorLiveTests(PgVectorServerFixture server) : IClassFixture<PgV
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedInProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         services.AddMarten(options =>
         {
@@ -457,14 +456,6 @@ public class PgVectorLiveTests(PgVectorServerFixture server) : IClassFixture<PgV
     {
         /// <summary>A <c>long</c> id, which Marten backs with the HiLo sequence.</summary>
         public long Id { get; set; }
-    }
-
-    /// <summary>Somebody is signed in.</summary>
-    private sealed class SignedInProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }
 

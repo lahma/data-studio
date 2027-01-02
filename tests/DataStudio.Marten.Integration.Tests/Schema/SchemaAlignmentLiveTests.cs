@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Internal.Sql;
@@ -541,7 +540,7 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedInProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         services.AddMarten(options =>
         {
@@ -727,14 +726,6 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
 
             return names;
         }
-    }
-
-    /// <summary>Somebody is signed in; who they are is not what these tests are about.</summary>
-    private sealed class SignedInProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }
 

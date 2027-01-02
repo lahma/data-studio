@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Query;
@@ -167,7 +166,7 @@ internal sealed class QueryHarness : IAsyncDisposable
             options.AddPolicy(AcmeOnlyPolicy, policy => policy.RequireAssertion(
                 static context => context.Resource is MartenStoreResource { TenantId: Acme }));
         });
-        services.AddSingleton<AuthenticationStateProvider, HarnessAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("ops"));
 
         services.AddMarten(options =>
         {
@@ -247,17 +246,6 @@ internal sealed class QueryHarness : IAsyncDisposable
     {
         scope.Dispose();
         await provider.DisposeAsync();
-    }
-
-    /// <summary>
-    /// Somebody is signed in, because an audit entry that said <c>anonymous</c> for every test would not
-    /// prove the entry carries who did it.
-    /// </summary>
-    private sealed class HarnessAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "ops")], "test"))));
     }
 }
 

@@ -187,7 +187,7 @@ public class AddPostgresDiagnosticsTests
         ServiceCollection services = new();
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, Nobody>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         services.AddSingleton(NpgsqlDataSource.Create(Unreachable));
         services.AddDataStudio().AddPostgres();
 
@@ -212,7 +212,7 @@ public class AddPostgresDiagnosticsTests
         ServiceCollection studioFirst = new();
         studioFirst.AddLogging();
         studioFirst.AddAuthorization();
-        studioFirst.AddSingleton<AuthenticationStateProvider, Nobody>();
+        studioFirst.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         studioFirst.AddSingleton(NpgsqlDataSource.Create(Unreachable));
         studioFirst.AddDataStudio().AddPostgres();
         Action engine = () => studioFirst.AddPostgresDiagnostics();
@@ -246,7 +246,7 @@ public class AddPostgresDiagnosticsTests
         ServiceCollection services = new();
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, Nobody>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         services.AddSingleton(NpgsqlDataSource.Create(Unreachable));
         services.AddDataStudio().AddPostgres(static options =>
         {
@@ -301,11 +301,5 @@ public class AddPostgresDiagnosticsTests
 
             property.GetValue(words).Should().BeOneOf([own, own?.Replace("PostgresOptions.", "PostgresDiagnosticsOptions.", StringComparison.Ordinal)], property.Name);
         }
-    }
-
-    private sealed class Nobody : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity())));
     }
 }

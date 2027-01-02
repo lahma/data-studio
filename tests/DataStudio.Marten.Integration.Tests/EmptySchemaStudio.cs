@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services;
 using JasperFx;
@@ -86,7 +85,7 @@ internal sealed class EmptySchemaStudio : IAsyncDisposable
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedInProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         services.AddMarten(options =>
         {
@@ -216,14 +215,6 @@ internal sealed class EmptySchemaStudio : IAsyncDisposable
     /// <summary>An event type, so the store has an event store to fail to create.</summary>
     /// <param name="Text">What was written.</param>
     public record NoteWritten(string Text);
-
-    /// <summary>Somebody is signed in; who they are is not what these tests are about.</summary>
-    private sealed class SignedInProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
-    }
 }
 
 /// <summary>Every object in the two schemas, by name.</summary>

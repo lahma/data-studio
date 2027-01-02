@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Sample.Marten.Domain;
@@ -88,7 +87,7 @@ public sealed class MartenFixture : IAsyncDisposable
         // StudioAuthorization takes both of these even when no policy is configured, because the decision
         // "no policy means everything passes" is made inside it rather than by leaving it unbuilt.
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, AnonymousAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
 
         services.AddMarten(options =>
         {
@@ -165,16 +164,6 @@ public sealed class MartenFixture : IAsyncDisposable
 
         /// <inheritdoc />
         public void Dispose() => scope.Dispose();
-    }
-
-    /// <summary>
-    /// Nobody in particular. The studio asks for the visitor only when a policy is configured, and no test
-    /// in this assembly configures one - but the service has to be there for the container to build.
-    /// </summary>
-    private sealed class AnonymousAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }
 

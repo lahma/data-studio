@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Marten.Integration.Tests.Tenancy;
 using DataStudio.Postgres;
@@ -147,15 +146,9 @@ public class MartenDiagnosticsLiveTests(PostgresFixture postgres)
         ServiceCollection services = new();
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         services.AddSingleton<IHostEnvironment>(new Development());
         return services;
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
     private sealed class Development : IHostEnvironment

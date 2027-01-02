@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -186,7 +185,7 @@ public class StatisticsWindowCrashLiveTests
         ServiceCollection collection = new();
         collection.AddLogging();
         collection.AddAuthorization();
-        collection.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        collection.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         collection.AddSingleton(NpgsqlDataSource.Create(own.ConnectionString));
         collection.AddDataStudio().AddPostgres(studio => studio.Capabilities = PostgresCapabilities.All());
 
@@ -204,11 +203,5 @@ public class StatisticsWindowCrashLiveTests
         using TcpListener listener = new(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint) listener.LocalEndpoint).Port;
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

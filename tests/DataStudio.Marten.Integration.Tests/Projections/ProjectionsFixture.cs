@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Live;
@@ -163,7 +162,7 @@ internal sealed class ProjectionsFixture : IAsyncDisposable
         // What a Blazor circuit supplies and a generic host does not: the studio asks both of these on
         // every data call.
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, AnonymousAuthenticationStateProvider>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
 
         builder.Services.AddDataStudio().AddMarten(options => options.Capabilities = capabilities ?? MartenCapabilities.All());
 
@@ -325,20 +324,6 @@ internal sealed class ProjectionsFixture : IAsyncDisposable
         }
 
         host.Dispose();
-    }
-
-    /// <summary>
-    /// Who a generic host's circuit belongs to: nobody.
-    /// </summary>
-    /// <remarks>
-    /// The studio reads the visitor from <see cref="AuthenticationStateProvider" /> rather than from an
-    /// <c>HttpContext</c>, so something has to answer even when there is no browser. With no policy
-    /// configured nothing is asked of it beyond the name that goes into the audit entry.
-    /// </remarks>
-    private sealed class AnonymousAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }
 

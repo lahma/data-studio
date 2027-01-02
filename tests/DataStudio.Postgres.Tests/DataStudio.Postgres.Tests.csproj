@@ -17,7 +17,7 @@
       FakeDatabaseObjectService;FakeHealthService;FakeRelationshipDataService;FakeTableRows;FakeTableRowService;HostHubOptionsScenarios;LogEventScan;
       ManualTimeProvider;ModuleVersionGuardContract;NpgsqlKeywords;NumberHeadings;PostgresHealthEvaluationAt;RecordingNavigationManager;
       RepositoryRoot;SecondModule;ShellGolden;SourceScanner;SuiteCultureTests;SuiteCultureTests.TestServer;TestAuthenticationHandler;
-      TestAuthenticationStateProvider;TestFileProvider;TestPersistentComponentStateStore;WordsSnapshot
+      TestAuthenticationStateProvider;TestFileProvider;TestPersistentComponentStateStore;WordsSnapshot;Visitors
     </SharedTestFiles>
   </PropertyGroup>
 

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Marten.Services;
@@ -304,7 +303,7 @@ public partial class MediumDataSetLiveTests
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, NobodyInParticular>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
 
         string connectionString = fixture.Postgres.ConnectionString;
 
@@ -319,13 +318,6 @@ public partial class MediumDataSetLiveTests
         services.AddSingleton<IHealthStatementObserver>(probe);
 
         return services.BuildServiceProvider();
-    }
-
-    /// <summary>No policy is configured, so the visitor is never asked about; the container needs one to build.</summary>
-    private sealed class NobodyInParticular : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }
 

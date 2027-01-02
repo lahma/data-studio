@@ -44,7 +44,7 @@ public class DiagnosticsOnlyLiveTests(PostgresFixture postgres)
         ServiceCollection studio = new();
         studio.AddLogging();
         studio.AddAuthorization();
-        studio.AddSingleton<AuthenticationStateProvider, Nobody>();
+        studio.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         studio.AddSingleton(_ => NpgsqlDataSource.Create(owned[0]));
         studio.AddDataStudio().AddPostgres();
 
@@ -76,10 +76,4 @@ public class DiagnosticsOnlyLiveTests(PostgresFixture postgres)
     private static async Task<PostgresDiagnosticsSnapshot> ReadAsync(ServiceProvider provider) =>
         await provider.GetRequiredService<IPostgresDiagnostics>()
             .GetSnapshotAsync(new PostgresDatabaseRef("default", ""), PostgresDiagnosticsRequest.FindingsOnly, Token);
-
-    private sealed class Nobody : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity())));
-    }
 }

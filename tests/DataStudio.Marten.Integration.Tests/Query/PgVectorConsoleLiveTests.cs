@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
@@ -370,7 +369,7 @@ public class PgVectorConsoleLiveTests(PgVectorServerFixture server) : IClassFixt
 
             services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
             services.AddAuthorization();
-            services.AddSingleton<AuthenticationStateProvider, SignedInProvider>();
+            services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
             services.AddMarten(options =>
             {
@@ -394,12 +393,5 @@ public class PgVectorConsoleLiveTests(PgVectorServerFixture server) : IClassFixt
             await scope.DisposeAsync();
             await provider.DisposeAsync();
         }
-    }
-
-    private sealed class SignedInProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }

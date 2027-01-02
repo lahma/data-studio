@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using System.Text.RegularExpressions;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Projections;
@@ -163,7 +162,7 @@ public class MartenConnectionLiveTests(PostgresFixture postgres)
             }
 
             builder.Services.AddAuthorization();
-            builder.Services.AddSingleton<AuthenticationStateProvider, Anonymous>();
+            builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
             builder.Services.AddDataStudio().AddMarten(static options => options.Capabilities = MartenCapabilities.All());
 
             IHost built = builder.Build();
@@ -222,12 +221,6 @@ public class MartenConnectionLiveTests(PostgresFixture postgres)
         {
             await host.StopAsync(TimeSpan.FromSeconds(30));
             host.Dispose();
-        }
-
-        private sealed class Anonymous : AuthenticationStateProvider
-        {
-            public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-                Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
         }
     }
 }

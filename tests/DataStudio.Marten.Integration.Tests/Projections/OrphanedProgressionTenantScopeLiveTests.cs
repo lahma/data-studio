@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Documents;
 using DataStudio.Marten.Services;
@@ -121,7 +120,7 @@ public class OrphanedProgressionTenantScopeLiveTests(PostgresFixture postgres) :
         services.AddLogging();
         services.AddSingleton(Store);
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, NamedVisitor>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("tenant-admin"));
 
         // Registered after AddAuthorization so that this is the one resolved.
         services.AddSingleton<IAuthorizationService>(policy);
@@ -164,13 +163,5 @@ public class OrphanedProgressionTenantScopeLiveTests(PostgresFixture postgres) :
             scope.Dispose();
             await provider.DisposeAsync();
         }
-    }
-
-    /// <summary>A named visitor, so the studio has somebody to ask about.</summary>
-    private sealed class NamedVisitor : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(
-                new ClaimsIdentity([new Claim(ClaimTypes.Name, "tenant-admin")], "test"))));
     }
 }

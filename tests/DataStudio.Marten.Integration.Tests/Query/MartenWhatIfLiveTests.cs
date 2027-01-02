@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Services;
@@ -155,7 +154,7 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
 
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("ops"));
         services.AddMarten(options =>
         {
             options.Connection(connectionString);
@@ -311,11 +310,5 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
         DocumentPage descending = await documents.ListAsync(Scope, alias, oldestFirst with { Direction = SortDirection.Descending }, Token);
 
         DocumentWhatIfExtensions.WhatIfIndexesOf(descending).Should().BeEmpty("no index Marten declares serves a descending sort that keeps the documents without the member last");
-    }
-
-    private sealed class SignedIn : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "ops")], "test"))));
     }
 }

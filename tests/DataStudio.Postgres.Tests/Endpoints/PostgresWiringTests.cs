@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +27,7 @@ public sealed class PostgresWiringTests : IAsyncDisposable
         ServiceCollection collection = new();
         collection.AddLogging();
         collection.AddAuthorization();
-        collection.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        collection.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         collection.AddSingleton<IJSRuntime, NoJs>();
         collection.AddSingleton<Microsoft.AspNetCore.Hosting.IWebHostEnvironment, WebHost>();
         collection.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
@@ -83,12 +82,6 @@ public sealed class PostgresWiringTests : IAsyncDisposable
             "with no settings registered, the words are the registering studio's");
         HealthExportSummary.NotRegistered(DateTimeOffset.UnixEpoch, alone.GetRequiredService<HealthExportRunner>().Text).Problem
             .Should().Be("Data Studio's services are not registered: call services.AddPostgresDiagnostics() or services.AddDataStudio().AddPostgres() as well as AddHealthChecks().AddPostgresDiagnostics()");
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
     private sealed class WebHost : Microsoft.AspNetCore.Hosting.IWebHostEnvironment

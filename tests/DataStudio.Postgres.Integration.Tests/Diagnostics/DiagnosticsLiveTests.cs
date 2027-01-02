@@ -277,7 +277,7 @@ public class DiagnosticsLiveTests(PostgresVersionMatrix matrix, PostgresFixture 
         WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, NobodyAuthenticationStateProvider>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(owned[0]));
         builder.Services.AddDataStudio().AddPostgres();
 
@@ -391,11 +391,5 @@ public class DiagnosticsLiveTests(PostgresVersionMatrix matrix, PostgresFixture 
                 await dataSource.DisposeAsync();
             }
         }
-    }
-
-    private sealed class NobodyAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity())));
     }
 }

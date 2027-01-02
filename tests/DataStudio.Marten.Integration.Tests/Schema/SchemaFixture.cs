@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Services;
@@ -170,7 +169,7 @@ internal sealed class SchemaFixture : IAsyncDisposable
             options.AddPolicy(ThrowPolicy, policy => policy.RequireAssertion(static bool (_) => throw new InvalidOperationException("the policy cannot answer")));
         });
 
-        services.AddSingleton<AuthenticationStateProvider, TestAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         services.AddMarten(options =>
         {
@@ -255,14 +254,6 @@ internal sealed class SchemaFixture : IAsyncDisposable
 
             return InScopeAsync(services => action(services.GetRequiredService<IConfigurationService>()));
         }
-    }
-
-    /// <summary>Somebody is signed in; who they are is not what these tests are about.</summary>
-    private sealed class TestAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }
 
