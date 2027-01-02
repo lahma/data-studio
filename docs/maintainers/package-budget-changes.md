@@ -1327,3 +1327,7 @@ the committed content. Nothing shipped references any of these packages.
 the empty entry goes from `KafkaFixture` and from the Kafka sample. `WithVendor(ApacheSoftwareFoundation)` stays in both: testcontainers-dotnet#1830 was merged after 4.17.0
 was cut. `bunit` 2.16.3 asks for ASP.NET Core and `Microsoft.Extensions.*` 10.0.16, which no component suite pins lower. The ASP.NET Core rows stay on 10.0.x (D1). Nothing shipped
 references any of these packages, and every package floor stays where it was.
+
+**2027-01-02 — `Microsoft.Playwright` 1.62.0 → 1.66.1.** What: the one row the browser suites share; no package is added. Why: four releases behind, and it is the version of the
+browser the suites run (Chromium 161). It bundles Node.js 26, which needs `libatomic1` on Linux; the runners have it. Evidence: the browser suites of the pull request's CI.
+Nothing shipped references it.
