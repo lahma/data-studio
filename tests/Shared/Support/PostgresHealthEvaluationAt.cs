@@ -2,7 +2,7 @@ using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 
-namespace DataStudio.Postgres.Integration.Tests;
+namespace DataStudio.Postgres;
 
 /// <summary>
 /// An evaluation at a moment, for a unit test of a check, in the Postgres module's words: C# 14 static extension members, so that the tests

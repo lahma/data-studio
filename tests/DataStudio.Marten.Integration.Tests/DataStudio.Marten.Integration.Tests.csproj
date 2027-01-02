@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
+    <SharedTestFiles>EveryoneIsAdmitted;MartenHealthEvaluationAt;MartenSettingsOf;RepositoryRoot;StoreRoutesForTests</SharedTestFiles>
   </PropertyGroup>
 
   <!-- Global usings, so no test file repeats them and IDE0005 (a warning, and warnings are errors)
@@ -35,8 +36,6 @@
   <!-- The browser harness every suite shares (tests/Shared/Browser/): compiled in, as src/Shared/ is into the packages. -->
   <ItemGroup>
     <Using Include="DataStudio.Tests.Browser" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/EveryoneIsAdmitted.cs" Link="Support/Linked/EveryoneIsAdmitted.cs" />
     <Compile Include="../Shared/Browser/**/*.cs" Link="Browser/Shared/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 

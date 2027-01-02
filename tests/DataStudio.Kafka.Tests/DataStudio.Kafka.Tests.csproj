@@ -7,6 +7,12 @@
     <IsTestProject>true</IsTestProject>
     <!-- The linked SourceScanner.cs documents itself with crefs to the other suite's tests (CS1574), which this project does not compile. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
+    <SharedTestFiles>
+      Baseline;BunitConventionTests;CapturingLoggerProvider;ComposedRailAssertions;EveryoneIsAdmitted;LogEventScan;ManualTimeProvider;
+      ModuleVersionGuardContract;OffTheDispatcher;RecordingNavigationManager;RepositoryRoot;ShellGolden;SourceScanner;SuiteCultureTests;
+      SuiteCultureTests.TestServer;TestAuthenticationHandler;TestAuthenticationStateProvider;TestFileProvider;TestPersistentComponentStateStore;
+      WordsSnapshot
+    </SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,36 +43,6 @@
     <ProjectReference Include="../../src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka.Dekaf/DataStudio.Kafka.Dekaf.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka/DataStudio.Kafka.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/ModuleVersionGuardContract.cs" Link="Support/Linked/ModuleVersionGuardContract.cs" />
-    <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.TestServer.cs" Link="Support/Linked/SuiteCultureTests.TestServer.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SourceScanner.cs" Link="Support/Linked/SourceScanner.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/LogEventScan.cs" Link="Support/Linked/LogEventScan.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
-    <Compile Include="../DataStudio.Postgres.Tests/Support/ManualTimeProvider.cs" Link="Support/Linked/ManualTimeProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/CapturingLoggerProvider.cs" Link="Support/Linked/CapturingLoggerProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/OffTheDispatcher.cs" Link="Support/Linked/OffTheDispatcher.cs" />
-  </ItemGroup>
-
-  <!-- The shell's bUnit doubles, compiled in from the other suites rather than copied: the visitor, the browser's navigation services, the router's file
-       provider and the persisted-state store. Each names only the shell's and the framework's types, so a Kafka page is rendered in the real shell with
-       the module's own services added beside it (KafkaShellContext), and no database module is anywhere in this suite's output. -->
-  <ItemGroup>
-    <Compile Include="../DataStudio.Postgres.Tests/Support/RecordingNavigationManager.cs" Link="Support/Linked/RecordingNavigationManager.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/ComposedRailAssertions.cs" Link="Support/Linked/ComposedRailAssertions.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/EveryoneIsAdmitted.cs" Link="Support/Linked/EveryoneIsAdmitted.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationHandler.cs" Link="Support/Linked/TestAuthenticationHandler.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestFileProvider.cs" Link="Support/Linked/TestFileProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/ShellGolden.cs" Link="Support/Linked/ShellGolden.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestPersistentComponentStateStore.cs" Link="Support/Linked/TestPersistentComponentStateStore.cs" />
   </ItemGroup>
 
 </Project>

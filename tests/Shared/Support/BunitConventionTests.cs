@@ -1,12 +1,13 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Bunit;
 
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// What every project that renders components with bUnit is held to (testing.md, <i>Waits</i>). This file is linked into each of them.
+/// What every project that renders components with bUnit is held to (testing.md, <i>Waits</i>). Each of them names this file in its <c>SharedTestFiles</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -45,7 +46,7 @@ public class BunitConventionTests
             .ToArray();
 
         missing.Should().BeEmpty(
-            "a project that references bUnit links tests/DataStudio.Marten.Tests/Conventions/" + ThisFile + ", or its waits fall back to bUnit's one second and nothing holds its interactions to be awaited");
+            "a project that references bUnit names " + nameof(BunitConventionTests) + " in its SharedTestFiles, or its waits fall back to bUnit's one second and nothing holds its interactions to be awaited");
     }
 
     [Fact]
@@ -93,8 +94,7 @@ public class BunitConventionTests
     }
 
     private static bool CompilesThisFile(string project) =>
-        File.Exists(Path.Combine(Path.GetDirectoryName(project)!, "Conventions", ThisFile))
-        || File.ReadAllText(project).Contains("Conventions/" + ThisFile, StringComparison.Ordinal);
+        Regex.IsMatch(File.ReadAllText(project), $@"<SharedTestFiles>[^<]*\b{nameof(BunitConventionTests)}\b");
 
     private static bool IsBuildOutput(string file)
     {

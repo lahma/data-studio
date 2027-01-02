@@ -16,6 +16,10 @@ Postgres, Kafka, Wolverine, Firebird) need Testcontainers, and all but the Kafka
 on CI a missing browser throws.** CI must never report a green run whose browser tests quietly did not happen; the skip
 message names the exact command that would install them. Full text: [testing.md](../docs/maintainers/testing.md#d19).
 
+**One copy of shared support.** A double, a reader or a contract that more than one suite takes is one file in `tests/Shared/Support/`, and a suite names it in its
+`<SharedTestFiles>` (`tests/Directory.Build.targets` compiles it in). Never copy one into a second suite, and never link a file out of another suite, but for a live suite that
+runs its own fast suite's contract.
+
 **One browser harness.** The suites with a `Browser/` folder link `tests/Shared/Browser/`: the page and its cleanliness assertions, the gate and `[BrowserFact]`, the fixture's common part,
 the scenario runner, the screenshot capture and the sample's child process (`SampleProcess`). A suite keeps what its sample is (a `SampleStart`: data), its `ThisSuite.cs`, what its fixture does beyond starting and stopping, and its walks. What one sample's pages
 do differently is data its `SampleSiteBase` says, never a test of which suite is running; a helper that two suites need goes into the shared folder, not into a second copy. The gate's truth

@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 
 
-namespace DataStudio.Marten.Integration.Tests;
+namespace DataStudio.Marten;
 
 /// <summary>
 /// Assigns the store kit's routes the way <c>AddMarten()</c> does, before any test runs, so that a test which builds an address from a link class (<c>EventLinks.StreamsRoute</c>) needs no host.
