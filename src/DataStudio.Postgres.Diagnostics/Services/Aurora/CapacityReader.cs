@@ -88,7 +88,6 @@ internal sealed class CapacityReader
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(5);
 
     private readonly IServiceProvider services;
-    private readonly IDiagnosticsSettings settings;
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<CapacityReader> logger;
     private readonly TimeProvider timeProvider;
@@ -104,7 +103,6 @@ internal sealed class CapacityReader
         TimeProvider? timeProvider = null)
     {
         this.services = services;
-        this.settings = settings;
         this.throttle = throttle;
         this.logger = logger;
         this.timeProvider = timeProvider ?? TimeProvider.System;

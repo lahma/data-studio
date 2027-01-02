@@ -24,8 +24,6 @@ public class WhatIfPanelTests
 
     private static async Task<PostgresComponentContext> ContextAsync() => await new PostgresComponentContext().ReadyAsync();
 
-    private static QueryPlan PlanOf(string json) => QueryPlanReader.Read(json).Plan!;
-
     private static WhatIfResult Compared(HypotheticalIndex index) => WhatIfResult.From(index, new HypotheticalIndexRead
     {
         Availability = new HypotheticalIndexAvailability(HypotheticalIndexState.Available, "public", "1.4.4"),

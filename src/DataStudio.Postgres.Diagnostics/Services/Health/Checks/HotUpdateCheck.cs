@@ -155,7 +155,7 @@ internal sealed class HotUpdateCheck : HealthCheck<HotUpdateFacts>
 
             findings.Add(blocking.Count == 0
                 ? FillFactorFinding(table, updates, share, usage, evaluation)
-                : CannotHelpFinding(table, updates, share, blocking, facts, evaluation));
+                : CannotHelpFinding(table, updates, share, blocking, evaluation));
         }
 
         if (findings.Count > 0)
@@ -229,7 +229,6 @@ internal sealed class HotUpdateCheck : HealthCheck<HotUpdateFacts>
         CounterDelta updates,
         double share,
         IReadOnlyList<IndexFacts> blocking,
-        HotUpdateFacts facts,
         HealthEvaluation evaluation)
     {
         string names = string.Join(", ", blocking.Select(static x => x.Row.Name + " (reads "

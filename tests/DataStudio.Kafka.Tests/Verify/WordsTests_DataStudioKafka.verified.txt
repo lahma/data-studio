@@ -463,27 +463,6 @@ Test: scans capped at 256 MiB, 5,000,000 records and 2 minutes, 10 MiB/s and 2 G
 [ProfileSummary(Production, DataStudio.Kafka.KafkaScanLimits)]
 Production: scans capped at 256 MiB, 5,000,000 records and 2 minutes, 10 MiB/s and 2 GiB an hour per visitor on this cluster; export and live tail are off.
 
-[Refusal(ProcessBusy, DataStudio.Kafka.KafkaScanLimits)]
-Two searches or live tails are already running in this application. Try again when one has finished.
-
-[Refusal(OwnerBusy, DataStudio.Kafka.KafkaScanLimits)]
-Another search of yours is running, in this tab or another. Stop it, or wait for it to finish. A live tail holds a search's place too. Pause the tail to search.
-
-[Refusal(OwnerBudgetSpent, DataStudio.Kafka.KafkaScanLimits)]
-You have read your hourly allowance. It frees up as the hour rolls on.
-
-[Refusal(NeedsConfirmation, DataStudio.Kafka.KafkaScanLimits)]
-This search needs your confirmation first.
-
-[Refusal(PredicateInvalid, DataStudio.Kafka.KafkaScanLimits)]
-The search text has errors.
-
-[Refusal(ShuttingDown, DataStudio.Kafka.KafkaScanLimits)]
-The application is shutting down.
-
-[Refusal(ProfileForbids, DataStudio.Kafka.KafkaScanLimits)]
-This cluster's profile does not allow this.
-
 [Refusal(ProcessBusy, null)]
 Two searches or live tails are already running in this application. Try again when one has finished.
 

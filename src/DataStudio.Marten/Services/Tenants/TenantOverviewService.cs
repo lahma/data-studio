@@ -590,7 +590,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
         if (exclusiveRows.Count > 0)
         {
-            await ReadExclusiveAsync(connection, store, layout, exclusiveRows, cancellationToken).ConfigureAwait(false);
+            await ReadExclusiveAsync(connection, layout, exclusiveRows, cancellationToken).ConfigureAwait(false);
         }
 
         if (sharedRows.Count > 0)
@@ -616,7 +616,6 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
     private async Task ReadExclusiveAsync(
         NpgsqlConnection connection,
-        IDocumentStore store,
         Layout layout,
         List<RowDraft> rows,
         CancellationToken cancellationToken)

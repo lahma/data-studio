@@ -9,7 +9,6 @@ using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Services.Storage;
 using DataStudio.Database.Services.Settings;
@@ -82,7 +81,6 @@ internal sealed class VisitorSnapshotBuilder
     private readonly IConnectionInsightService connection;
     private readonly IVisitorIndexInventory indexes;
     private readonly HealthCheckRegistry registry;
-    private readonly IStudioSettings settings;
     private readonly StudioDescriptor descriptor;
     private readonly TimeProvider timeProvider;
 
@@ -95,7 +93,6 @@ internal sealed class VisitorSnapshotBuilder
     /// <param name="connection">Database › Connection's service, for its <c>connection</c> section.</param>
     /// <param name="indexes">The Health sweep's index read as this visitor may be given it, for the <c>indexes</c> section.</param>
     /// <param name="registry">The checks, for their variants.</param>
-    /// <param name="settings">The studio's settings.</param>
     /// <param name="descriptor">The studio, for its key.</param>
     /// <param name="timeProvider">The clock.</param>
     public VisitorSnapshotBuilder(
@@ -108,7 +105,6 @@ internal sealed class VisitorSnapshotBuilder
         IConnectionInsightService connection,
         IVisitorIndexInventory indexes,
         HealthCheckRegistry registry,
-        IStudioSettings settings,
         StudioDescriptor descriptor,
         TimeProvider? timeProvider = null)
     {
@@ -121,7 +117,6 @@ internal sealed class VisitorSnapshotBuilder
         this.connection = connection;
         this.indexes = indexes;
         this.registry = registry;
-        this.settings = settings;
         this.descriptor = descriptor;
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }

@@ -13,8 +13,6 @@ namespace DataStudio.Sqlite.Tests.Health;
 /// <summary>L01 to L07, each over a real file that brings its state about, and each judgement's pure cases.</summary>
 public sealed class SqliteHealthCheckTests
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     private static SqliteHealthEvaluation Evaluation(HealthHistoryView? history = null) =>
         new(DateTimeOffset.UnixEpoch, NoStudioRuntime.Instance, history ?? HealthHistoryView.Empty);
 

@@ -143,3 +143,8 @@ dotnet_diagnostic.BL0005.severity = error
 [{build,tests,samples}/**.cs]
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CS1591.severity = none
+
+# A private field that is written and never read is a constructor parameter nobody needs. IDE0051 (a private member with no use)
+# is not an error beside it: it reports a record's own PrintMembers, which the compiler calls.
+[src/**.cs]
+dotnet_diagnostic.IDE0052.severity = error

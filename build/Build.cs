@@ -59,7 +59,6 @@ partial class Build : FalloutBuild,
     AbsolutePath MartenProject => SourceDirectory / "DataStudio.Marten" / "DataStudio.Marten.csproj";
     AbsolutePath DiagnosticsProject => SourceDirectory / "DataStudio.Postgres.Diagnostics" / "DataStudio.Postgres.Diagnostics.csproj";
     AbsolutePath PostgresProject => SourceDirectory / "DataStudio.Postgres" / "DataStudio.Postgres.csproj";
-    AbsolutePath SampleProject => SamplesDirectory / "DataStudio.Sample.Marten" / "DataStudio.Sample.Marten.csproj";
 
     AbsolutePath ChangelogPath => RootDirectory / "CHANGELOG.md";
     AbsolutePath ReleaseNotesFile => ArtifactsDirectory / "release-notes.md";

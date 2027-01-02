@@ -46,12 +46,6 @@ public class KafkaSearchPageTests
         }
     }
 
-    private static async Task CheckAsync(IRenderedComponent<KafkaSearchPage> page, string topic)
-    {
-        IElement box = page.FindAll("label.ms-k-topic-option").Single(x => x.TextContent.Trim() == topic).QuerySelector("input")!;
-        await box.ChangeAsync(new ChangeEventArgs { Value = true });
-    }
-
     private static Task TypeAsync(IRenderedComponent<KafkaSearchPage> page, string text) =>
         page.Find("textarea.ms-k-predicate").InputAsync(new ChangeEventArgs { Value = text });
 

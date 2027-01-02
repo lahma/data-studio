@@ -2,7 +2,6 @@ using System.Globalization;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Settings;
@@ -26,13 +25,11 @@ internal sealed class StatementFindContributor : IFindContributor
     internal const int TextLength = 120;
 
     private readonly IStatementsService statements;
-    private readonly IStudioSettings settings;
     private readonly StudioDescriptor descriptor;
 
-    public StatementFindContributor(IStatementsService statements, IStudioSettings settings, StudioDescriptor descriptor)
+    public StatementFindContributor(IStatementsService statements, StudioDescriptor descriptor)
     {
         this.statements = statements;
-        this.settings = settings;
         this.descriptor = descriptor;
     }
 

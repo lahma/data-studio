@@ -210,7 +210,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
 
             try
             {
-                FisherVolumeRead read = await ReadFileAsync(opened.Resolved, [.. group], rowsPerTenant, budget.Token).ConfigureAwait(false);
+                FisherVolumeRead read = await ReadFileAsync(opened.Resolved, [.. group], budget.Token).ConfigureAwait(false);
                 softDeleted |= read.SoftDeleted;
                 archived |= read.Archived;
                 await RecordVolumesReadAsync(whole, group.Count(), succeeded: true).ConfigureAwait(false);
@@ -545,7 +545,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     /// One file's volumes for the rows of this page that are in it, on one guarded connection: a tenant that is the file's alone is counted whole, a tenant of a conjoined table by its column, and a
     /// tenant of a file it shares by nothing at all (a count of one's rows is not the file's).
     /// </summary>
-    private async Task<FisherVolumeRead> ReadFileAsync(FisherResolvedScope forFile, List<RowDraft> rows, bool rowsPerTenant, CancellationToken cancellationToken)
+    private async Task<FisherVolumeRead> ReadFileAsync(FisherResolvedScope forFile, List<RowDraft> rows, CancellationToken cancellationToken)
     {
         (Dictionary<string, FisherVolume> volumes, bool softDeleted, bool archived) = await session.ReadAsync(
             forFile,

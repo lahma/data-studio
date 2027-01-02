@@ -18,8 +18,6 @@ namespace DataStudio.Marten.Tests.Components;
 /// </summary>
 public class ListPagesStoreAnatomyTests
 {
-    private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
-
     private static IElement Header<T>(IRenderedComponent<T> page)
         where T : Microsoft.AspNetCore.Components.IComponent =>
         page.Find(".ms-page > .ms-page-header");

@@ -53,7 +53,7 @@ internal static class ConnectionHints
         Lifetime(settings, platform, hints);
         MultiHost(settings, hints);
         KeepAlive(settings, platform, observed, hints);
-        PoolSize(v, context, hints);
+        PoolSize(context, hints);
         Buffer(v, context, hints);
         Prepare(settings, hints);
         Reset(settings, hints);
@@ -279,7 +279,7 @@ internal static class ConnectionHints
         return cut;
     }
 
-    private static void PoolSize(ConnectionValues v, ConnectionReadContext context, List<ConnectionHint> hints)
+    private static void PoolSize(ConnectionReadContext context, List<ConnectionHint> hints)
     {
         if (context.PoolPeak is not { } peak)
         {

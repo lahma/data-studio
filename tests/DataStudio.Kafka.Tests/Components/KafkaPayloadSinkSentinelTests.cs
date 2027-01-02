@@ -21,8 +21,6 @@ public class KafkaPayloadSinkSentinelTests
     private const string Phone = "+358 40 555 0199";
     private const string Window = "&topic=orders&from=2026-11-08T11%3A00%3A00Z&to=2026-11-08T13%3A00%3A00Z";
 
-    private static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
-
     private static string Json(int number, string status) =>
         "{\"status\":\"" + status + "\",\"customer\":{\"id\":\"customer-" + number + "\",\"email\":\"" + Email + "\"},\"note\":\"call " + Phone + " today\"}";
 
