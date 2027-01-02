@@ -250,7 +250,7 @@ public class MartenStoreRegistryTest
         // The derivation is over the type name, so a synthetic type is enough to pin the shapes.
         var type = new FakeNamedType(typeName);
 
-        MartenStoreRegistry.DisplayNameFor(type).Should().Be(expected);
+        StoreNaming.DisplayNameFor(type).Should().Be(expected);
     }
 
     /// <summary>A <see cref="Type" /> whose only interesting property is its name.</summary>

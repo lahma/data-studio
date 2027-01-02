@@ -28,19 +28,13 @@ namespace DataStudio.Fisher.Services.Events;
 /// body with no serializer here) and so never folds an aggregate Fisher's own fold would not have built.
 /// </para>
 /// <para>
-/// <b>Bounded.</b> A window is <see cref="StepWindowSize" /> events, read a page at a time with a limit; the events before it are streamed past the fold and never held, except for a projection folded
+/// <b>Bounded.</b> A window is <see cref="StepWalks.WindowSize" /> events, read a page at a time with a limit; the events before it are streamed past the fold and never held, except for a projection folded
 /// from the start, which keeps at most <see cref="AggregateWalk.FromTheStartLimit" />. A replay holds at most <see cref="MaxReplayEvents" />. Every call runs under the studio's query timeout and
 /// running past it is a value on the page.
 /// </para>
 /// </remarks>
 internal sealed class FisherAggregateService
 {
-    /// <summary>How many steps one window holds.</summary>
-    internal const int StepWindowSize = 20;
-
-    /// <summary>How many events the search for the next change looks at, at most.</summary>
-    internal const int StepSearchLimit = AggregateStepLimits.SearchLimit;
-
     /// <summary>The most events a replay to a version reads at once.</summary>
     internal const int MaxReplayEvents = 100_000;
 
@@ -209,18 +203,18 @@ internal sealed class FisherAggregateService
 
             try
             {
-                StepRun run = await RunStepsAsync(source, requested, budget.Token).ConfigureAwait(false);
+                StepRun run = await StepWalks.RunAsync(WalkOf(source), ReaderOf(source), source.Resolved.Store.Options.Serializer.ToJson, requested, budget.Token).ConfigureAwait(false);
 
                 // The fold threw before the window: the stepper stops on that event, so the window is the one that holds it.
                 if (run.PrefixFailure is { } stop)
                 {
-                    run = await RunStepsAsync(source, stop, budget.Token).ConfigureAwait(false);
+                    run = await StepWalks.RunAsync(WalkOf(source), ReaderOf(source), source.Resolved.Store.Options.Serializer.ToJson, stop, budget.Token).ConfigureAwait(false);
                 }
 
                 // Past the stream's last event: the window that holds the last one.
                 else if (run.Steps.Count == 0 && run.Refusal is null && run.LastBefore is { } last)
                 {
-                    run = await RunStepsAsync(source, last, budget.Token).ConfigureAwait(false);
+                    run = await StepWalks.RunAsync(WalkOf(source), ReaderOf(source), source.Resolved.Store.Options.Serializer.ToJson, last, budget.Token).ConfigureAwait(false);
                 }
 
                 if (run.Steps.Count == 0 && run.Refusal is null && run.LastBefore is null)
@@ -303,7 +297,7 @@ internal sealed class FisherAggregateService
 
             try
             {
-                return await SearchAsync(source, after, segments, display, budget.Token).ConfigureAwait(false);
+                return await StepWalks.SearchAsync(WalkOf(source), ReaderOf(source), after, segments, display, budget.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -374,6 +368,10 @@ internal sealed class FisherAggregateService
                 return new ReplayRead(stream, false, false, events);
             },
             cancellationToken);
+
+    private static AggregateWalk WalkOf(StepSource source) => FisherAggregateFolders.WalkOf(source.Folder, source.Resolved.Store.Options, source.StreamId);
+
+    private StepReader ReaderOf(StepSource source) => (after, through, limit, token) => ReadStepEventsAsync(source, after, through, limit, token);
 
     /// <summary>One page of the stepper's events, streamed as the window needs them.</summary>
     private async IAsyncEnumerable<IEvent> ReadStepEventsAsync(StepSource source, long after, long? through, int? limit, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -473,133 +471,6 @@ internal sealed class FisherAggregateService
             null);
     }
 
-    /// <summary>One walk over the stream to the window around <paramref name="target" />, and the window's steps.</summary>
-    private async Task<StepRun> RunStepsAsync(StepSource source, long target, CancellationToken cancellationToken)
-    {
-        long from = ((target - 1) / StepWindowSize * StepWindowSize) + 1;
-        StoreOptions options = source.Resolved.Store.Options;
-        AggregateWalk walk = FisherAggregateFolders.WalkOf(source.Folder, options, source.StreamId);
-        StepRun run = new() { Mode = walk.Mode, ModeReason = walk.ModeReason };
-
-        // The events before the window, streamed past the fold and never held.
-        if (from > 1)
-        {
-            await foreach (IEvent before in ReadStepEventsAsync(source, 0, from - 1, null, cancellationToken).ConfigureAwait(false))
-            {
-                WalkOutcome outcome = await walk.FeedAsync(before, cancellationToken).ConfigureAwait(false);
-                run.LastBefore = before.Version;
-
-                if (outcome.Kind == WalkOutcomeKind.Failed)
-                {
-                    run.PrefixFailure = before.Version;
-                    return run;
-                }
-
-                if (outcome.Kind == WalkOutcomeKind.Refused)
-                {
-                    return run.Refused(walk, outcome.Refusal!, before.Version);
-                }
-            }
-        }
-
-        run.StateBefore = walk.StateJson();
-
-        // The window: at most one more than it shows, so whether there is another is answered without a count.
-        List<IEvent> window = [];
-        await foreach (IEvent next in ReadStepEventsAsync(source, from - 1, null, StepWindowSize + 1, cancellationToken).ConfigureAwait(false))
-        {
-            window.Add(next);
-        }
-
-        string? previous = run.StateBefore;
-
-        for (int index = 0; index < Math.Min(StepWindowSize, window.Count); index++)
-        {
-            IEvent next = window[index];
-            WalkOutcome outcome = await walk.FeedAsync(next, cancellationToken).ConfigureAwait(false);
-
-            if (outcome.Kind == WalkOutcomeKind.Refused)
-            {
-                return run.Refused(walk, outcome.Refusal!, next.Version);
-            }
-
-            AggregateStep step = Step(options, next);
-
-            if (outcome.Kind == WalkOutcomeKind.Failed)
-            {
-                run.Steps.Add(step with { Failure = outcome.Failure });
-                run.StoppedAt = next.Version;
-                run.Mode = walk.Mode;
-                run.ModeReason = walk.ModeReason;
-                return run;
-            }
-
-            string? after = walk.StateJson();
-            run.Steps.Add(step with { StateJson = after, Changes = Changes(previous, after) });
-            previous = after;
-        }
-
-        run.HasMore = window.Count > StepWindowSize;
-        run.Mode = walk.Mode;
-        run.ModeReason = walk.ModeReason;
-        return run;
-    }
-
-    /// <summary>The walk for the search: to the version, then on until the value at the path differs or a fold throws.</summary>
-    private async Task<StepSearch> SearchAsync(StepSource source, long after, IReadOnlyList<JsonPathSegment> segments, string display, CancellationToken cancellationToken)
-    {
-        AggregateWalk walk = FisherAggregateFolders.WalkOf(source.Folder, source.Resolved.Store.Options, source.StreamId);
-        StepSearch found = new() { Path = display, AfterVersion = after };
-
-        if (after > 0)
-        {
-            await foreach (IEvent before in ReadStepEventsAsync(source, 0, after, null, cancellationToken).ConfigureAwait(false))
-            {
-                WalkOutcome outcome = await walk.FeedAsync(before, cancellationToken).ConfigureAwait(false);
-
-                if (outcome.Kind == WalkOutcomeKind.Failed)
-                {
-                    // The stepper stops there, so nothing after it changes anything it can show.
-                    return found with { FoundVersion = before.Version, FoundFailure = true };
-                }
-
-                if (outcome.Kind == WalkOutcomeKind.Refused)
-                {
-                    return found with { Refusal = outcome.Refusal };
-                }
-            }
-        }
-
-        string value = StepPaths.ValueAt(walk.StateJson(), segments);
-        long? scanned = null;
-        int count = 0;
-
-        await foreach (IEvent next in ReadStepEventsAsync(source, after, null, StepSearchLimit, cancellationToken).ConfigureAwait(false))
-        {
-            count++;
-            WalkOutcome outcome = await walk.FeedAsync(next, cancellationToken).ConfigureAwait(false);
-
-            if (outcome.Kind == WalkOutcomeKind.Failed)
-            {
-                return found with { FoundVersion = next.Version, FoundFailure = true };
-            }
-
-            if (outcome.Kind == WalkOutcomeKind.Refused)
-            {
-                return found with { Refusal = outcome.Refusal, ScannedThrough = scanned };
-            }
-
-            if (!string.Equals(StepPaths.ValueAt(walk.StateJson(), segments), value, StringComparison.Ordinal))
-            {
-                return found with { FoundVersion = next.Version };
-            }
-
-            scanned = next.Version;
-        }
-
-        return found with { ScannedThrough = scanned, ReachedLimit = count >= StepSearchLimit };
-    }
-
     /// <summary>The steps with the dead letters that name their events, or the steps alone and why when the dead letters cannot be read.</summary>
     private async Task<(IReadOnlyList<AggregateStep> Steps, string? Note)> WithDeadLettersAsync(StepSource source, List<AggregateStep> steps, CancellationToken cancellationToken)
     {
@@ -642,29 +513,6 @@ internal sealed class FisherAggregateService
                         x.TenantId ?? string.Empty)),
             ],
         })], null);
-    }
-
-    /// <summary>One event as a step, before it is folded: what it is, and its body as the aggregate is handed it.</summary>
-    private static AggregateStep Step(StoreOptions options, IEvent next) =>
-        new(
-            next.Sequence,
-            next.Version,
-            next.EventTypeName,
-            next.DotNetTypeName,
-            next.Timestamp,
-            next.TenantId,
-            next.Data is null ? null : options.Serializer.ToJson(next.Data));
-
-    /// <summary>How many values differ, by the JSON toolkit's own differ; null when there is no aggregate on one side.</summary>
-    private static int? Changes(string? before, string? after)
-    {
-        if (before is null || after is null)
-        {
-            return null;
-        }
-
-        JsonDiffResult diff = RoundTripDiffer.Diff(before, after);
-        return diff.IsFaulted ? null : diff.Count;
     }
 
     // ---- shared ----
@@ -745,39 +593,5 @@ internal sealed class FisherAggregateService
         public static StepOpening Refused(string typeName, string message) => new(typeName, null, new EventDataError(message, null, false), null);
 
         public static StepOpening NotThere(string typeName) => new(typeName, null, null, AggregateMissingReason.StreamMissing);
-    }
-
-    /// <summary>One walk's result: the window's steps, the aggregate before them, and where the walk stopped.</summary>
-    private sealed class StepRun
-    {
-        public List<AggregateStep> Steps { get; } = [];
-
-        public string? StateBefore { get; set; }
-
-        public bool HasMore { get; set; }
-
-        public AggregateStepMode Mode { get; set; }
-
-        public string? ModeReason { get; set; }
-
-        public long? LastBefore { get; set; }
-
-        public long? PrefixFailure { get; set; }
-
-        public long? StoppedAt { get; set; }
-
-        public string? Refusal { get; set; }
-
-        public long? RefusedAt { get; set; }
-
-        public StepRun Refused(AggregateWalk walk, string reason, long version)
-        {
-            Refusal = reason;
-            RefusedAt = version;
-            Mode = walk.Mode;
-            ModeReason = walk.ModeReason;
-
-            return this;
-        }
     }
 }

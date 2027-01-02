@@ -75,9 +75,6 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         "No estimate in this scope: pg_class.reltuples counts every tenant's rows, and this collection is " +
         "conjoined-tenanted. Ask for the exact count to get this tenant's.";
 
-    /// <summary>How many JSON keys the column chooser offers from a sampled page.</summary>
-    private const int MaxJsonSuggestions = 50;
-
     /// <summary>How many collections the "search other collections for this id" action probes.</summary>
     private const int MaxIdProbes = 25;
 
@@ -1308,7 +1305,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             Rows = rows,
             HasMore = hasMore,
             NextCursor = next,
-            JsonSuggestions = SampleJsonKeys(rows),
+            JsonSuggestions = JsonPropertySuggestion.Sample(rows),
             State = DocumentListState.Loaded,
         };
     }
@@ -1540,56 +1537,6 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         DateTime dateTime => dateTime.ToString("O", CultureInfo.InvariantCulture),
         _ => DisplayValue(value),
     };
-
-    /// <summary>
-    /// The top-level JSON keys of the documents on this page, most frequent first.
-    /// </summary>
-    /// <remarks>
-    /// Sampled from what was loaded rather than from the collection: reading every document to find out
-    /// what properties exist is the query the studio is trying to help people avoid, and the page in front
-    /// of the user is a perfectly good sample of the shape they are looking at.
-    /// </remarks>
-    internal static IReadOnlyList<JsonPropertySuggestion> SampleJsonKeys(IReadOnlyList<DocumentRow> rows)
-    {
-        Dictionary<string, int> counts = new(StringComparer.Ordinal);
-
-        foreach (DocumentRow row in rows)
-        {
-            if (row.Json is null)
-            {
-                continue;
-            }
-
-            try
-            {
-                using JsonDocument document = JsonDocument.Parse(row.Json, new JsonDocumentOptions { MaxDepth = 64 });
-
-                if (document.RootElement.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-
-                foreach (JsonProperty property in document.RootElement.EnumerateObject())
-                {
-                    counts[property.Name] = counts.GetValueOrDefault(property.Name) + 1;
-                }
-            }
-            catch (JsonException)
-            {
-                // A row whose data is not valid JSON is a real thing to find in a database somebody
-                // migrated by hand. It contributes no suggestions and breaks nothing.
-            }
-        }
-
-        return
-        [
-            .. counts
-                .OrderByDescending(static x => x.Value)
-                .ThenBy(static x => x.Key, StringComparer.Ordinal)
-                .Take(MaxJsonSuggestions)
-                .Select(static x => new JsonPropertySuggestion(x.Key, x.Value))
-        ];
-    }
 
     /// <summary>Turns the parse result and the advisor's verdicts into the chips the strip renders.</summary>
     internal static SearchVerdict BuildVerdict(

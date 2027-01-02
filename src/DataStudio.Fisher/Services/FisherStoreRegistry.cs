@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
+using DataStudio.StoreKit.Services;
 
 namespace DataStudio.Fisher.Services;
 
@@ -238,38 +239,6 @@ internal sealed class FisherStoreRegistry
     }
 
     /// <summary>
-    /// <c>IArchiveStore</c> reads as "Archive Store": the interface's leading <c>I</c> goes and the PascalCase is split, because the type name is a C# convention and the picker is for a person.
-    /// </summary>
-    internal static string DisplayNameFor(Type serviceType)
-    {
-        ArgumentNullException.ThrowIfNull(serviceType);
-
-        string name = serviceType.Name;
-        if (name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]))
-        {
-            name = name[1..];
-        }
-
-        StringBuilder display = new(name.Length + 8);
-        for (int i = 0; i < name.Length; i++)
-        {
-            char current = name[i];
-            bool boundary = i > 0
-                && char.IsUpper(current)
-                && (!char.IsUpper(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])));
-
-            if (boundary)
-            {
-                display.Append(' ');
-            }
-
-            display.Append(current);
-        }
-
-        return display.ToString();
-    }
-
-    /// <summary>
     /// Whether <paramref name="exception" /> is the container's own disposal - the caller's scope (a circuit that went away mid-load) or the host shutting down - which is the caller's failure and not the store's.
     /// Another object's disposal, thrown by a store's own construction, is still a store failure.
     /// </summary>
@@ -305,7 +274,7 @@ internal sealed class FisherStoreRegistry
 
                 found.Add(serviceType == typeof(IDocumentStore)
                     ? new FisherStoreRegistration(DefaultStoreKey, "Default", serviceType)
-                    : new FisherStoreRegistration(serviceType.Name, DisplayNameFor(serviceType), serviceType));
+                    : new FisherStoreRegistration(serviceType.Name, StoreNaming.DisplayNameFor(serviceType), serviceType));
             }
 
             // The default store first, then the others by display name, so the picker's order does not depend on the order the application registered them in.

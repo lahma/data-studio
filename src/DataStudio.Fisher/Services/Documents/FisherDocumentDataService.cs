@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using Fisher.Storage;
 
 using Microsoft.Data.Sqlite;
@@ -42,9 +40,6 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
 
     /// <summary>How many subclasses of a hierarchy the rail lists.</summary>
     private const int MaxSubclasses = 50;
-
-    /// <summary>How many JSON keys the column chooser offers from a sampled page.</summary>
-    private const int MaxJsonSuggestions = 50;
 
     private readonly FisherScope scope;
     private readonly FisherReadSession reads;
@@ -408,7 +403,7 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
             Estimate = estimate,
             Sql = statement.Text,
             ParameterNames = [.. statement.Parameters.Select(static x => x.Key)],
-            JsonSuggestions = SampleJsonKeys(rows),
+            JsonSuggestions = JsonPropertySuggestion.Sample(rows),
             State = DocumentListState.Loaded,
         };
     }
@@ -589,41 +584,6 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
     }
 
     // Helpers ----------------------------------------------------------------------------------------------------------------------------------------------------------
-
-    /// <summary>The top-level keys of the page's documents, most frequent first: what the column chooser offers.</summary>
-    internal static IReadOnlyList<JsonPropertySuggestion> SampleJsonKeys(IReadOnlyList<DocumentRow> rows)
-    {
-        Dictionary<string, int> counts = new(StringComparer.Ordinal);
-
-        foreach (DocumentRow row in rows)
-        {
-            if (row.Json is null)
-            {
-                continue;
-            }
-
-            try
-            {
-                using JsonDocument document = JsonDocument.Parse(row.Json, new JsonDocumentOptions { MaxDepth = 64 });
-
-                if (document.RootElement.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-
-                foreach (JsonProperty property in document.RootElement.EnumerateObject())
-                {
-                    counts[property.Name] = counts.GetValueOrDefault(property.Name) + 1;
-                }
-            }
-            catch (JsonException)
-            {
-                // A row whose data is not valid JSON contributes no suggestions and breaks nothing.
-            }
-        }
-
-        return [.. counts.OrderByDescending(static x => x.Value).ThenBy(static x => x.Key, StringComparer.Ordinal).Take(MaxJsonSuggestions).Select(static x => new JsonPropertySuggestion(x.Key, x.Value))];
-    }
 
     /// <summary>What a failed read says to a visitor: a sentence of the studio's own, never the exception's words, which may carry the host's.</summary>
     private static string Describe(Exception exception) => exception switch

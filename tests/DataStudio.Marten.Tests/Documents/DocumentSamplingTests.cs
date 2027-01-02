@@ -21,7 +21,7 @@ public class DocumentSamplingTests
     {
         // Sampled rather than discovered: finding out what properties a collection has means reading every
         // document in it, which is the query this screen exists to help people avoid.
-        var suggestions = DocumentDataService.SampleJsonKeys(
+        var suggestions = JsonPropertySuggestion.Sample(
         [
             Row("1", """{"Name":"a","Email":"a@b.c"}"""),
             Row("2", """{"Name":"b","Tags":[]}"""),
@@ -36,7 +36,7 @@ public class DocumentSamplingTests
     [Fact]
     public void A_row_whose_data_was_not_inlined_contributes_nothing_and_breaks_nothing()
     {
-        DocumentDataService.SampleJsonKeys([Row("1", null), Row("2", """{"A":1}""")])
+        JsonPropertySuggestion.Sample([Row("1", null), Row("2", """{"A":1}""")])
             .Should().ContainSingle().Which.Name.Should().Be("A");
     }
 
@@ -44,14 +44,14 @@ public class DocumentSamplingTests
     public void A_row_whose_data_is_not_valid_json_contributes_nothing_and_breaks_nothing()
     {
         // A database somebody migrated by hand really does contain these.
-        DocumentDataService.SampleJsonKeys([Row("1", "{oh no"), Row("2", """{"A":1}""")])
+        JsonPropertySuggestion.Sample([Row("1", "{oh no"), Row("2", """{"A":1}""")])
             .Should().ContainSingle().Which.Name.Should().Be("A");
     }
 
     [Fact]
     public void A_document_that_is_not_an_object_contributes_nothing()
     {
-        DocumentDataService.SampleJsonKeys([Row("1", "[1,2,3]")]).Should().BeEmpty();
+        JsonPropertySuggestion.Sample([Row("1", "[1,2,3]")]).Should().BeEmpty();
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class DocumentSamplingTests
     {
         var wide = "{" + string.Join(',', Enumerable.Range(0, 200).Select(i => $"\"k{i}\":1")) + "}";
 
-        DocumentDataService.SampleJsonKeys([Row("1", wide)]).Should().HaveCount(50);
+        JsonPropertySuggestion.Sample([Row("1", wide)]).Should().HaveCount(50);
     }
 
     [Fact]

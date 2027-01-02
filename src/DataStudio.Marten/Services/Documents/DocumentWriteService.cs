@@ -1926,7 +1926,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
         catch (JsonException ex)
         {
-            reason = "That is not valid JSON" + Where(ex) + ": " + ex.Message;
+            reason = "That is not valid JSON" + JsonFailurePlace.Of(ex) + ": " + ex.Message;
             return false;
         }
     }
@@ -1980,41 +1980,10 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             document = null!;
-            reason = $"'{documentType.Name}' could not be built from this JSON{Where(ex)}: {ex.Message}";
-            auditReason = $"'{documentType.Name}' could not be built from this JSON{Where(ex)} ({ex.GetType().Name}).";
+            reason = $"'{documentType.Name}' could not be built from this JSON{JsonFailurePlace.Of(ex)}: {ex.Message}";
+            auditReason = $"'{documentType.Name}' could not be built from this JSON{JsonFailurePlace.Of(ex)} ({ex.GetType().Name}).";
             return false;
         }
-    }
-
-    /// <summary>Where in the document a JSON failure happened, when the exception knows.</summary>
-    private static string Where(Exception exception)
-    {
-        if (exception is not JsonException json)
-        {
-            return string.Empty;
-        }
-
-        var builder = new StringBuilder();
-
-        if (!string.IsNullOrEmpty(json.Path))
-        {
-            builder.Append(" at ").Append(json.Path);
-        }
-
-        if (json.LineNumber.HasValue)
-        {
-            builder.Append(builder.Length == 0 ? " at " : ", ")
-                .Append("line ")
-                .Append(json.LineNumber.Value.ToString(CultureInfo.InvariantCulture));
-
-            if (json.BytePositionInLine.HasValue)
-            {
-                builder.Append(", column ")
-                    .Append(json.BytePositionInLine.Value.ToString(CultureInfo.InvariantCulture));
-            }
-        }
-
-        return builder.ToString();
     }
 
     /// <summary>

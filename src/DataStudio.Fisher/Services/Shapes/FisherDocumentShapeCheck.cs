@@ -242,13 +242,6 @@ internal sealed class FisherDocumentShapeCheck : IDocumentShapeCheck
     }
 }
 
-/// <summary>What the round trip of one stored document found.</summary>
-/// <param name="TypeName">The concrete type's short name.</param>
-/// <param name="FullTypeName">The concrete type's full name.</param>
-/// <param name="Failure">Why the document could not be checked, or <see langword="null" />.</param>
-/// <param name="Members">What the document and its round trip disagree about; empty when it failed.</param>
-internal sealed record ShapeItemResult(string TypeName, string? FullTypeName, ShapeFailure? Failure, IReadOnlyList<ShapeMember> Members);
-
 /// <summary>
 /// One stored document through the store's own serializer and back: <c>FromJson(type, json)</c> into the row's concrete type, <c>ToJson</c> of the result, and a <see cref="ShapeDiff" /> of the
 /// two. Nothing here keeps an exception message.
@@ -320,44 +313,6 @@ internal static class FisherShapeRoundTrip
             type = found;
         }
 
-        string name = type.Name;
-        string? fullName = type.FullName;
-
-        object? document;
-
-        try
-        {
-            document = serializer.FromJson(type, storedJson);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return new ShapeItemResult(name, fullName, ShapeFailureDescriber.Describe(ShapeFailureKind.Unreadable, exception, storedJson), []);
-        }
-
-        if (document is null)
-        {
-            return new ShapeItemResult(name, fullName, ShapeFailureDescriber.Of(ShapeFailureKind.ReadAsNothing, string.Empty), []);
-        }
-
-        string roundTripped;
-
-        try
-        {
-            roundTripped = serializer.ToJson(document);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return new ShapeItemResult(name, fullName, ShapeFailureDescriber.Describe(ShapeFailureKind.NotWritable, exception, storedJson), []);
-        }
-
-        try
-        {
-            return new ShapeItemResult(name, fullName, null, (compare ?? ((stored, read) => ShapeDiff.Compare(stored, read)))(storedJson, roundTripped));
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // Nested deeper than the canonicalizer reads, or anything else one odd document does to the comparison: the item loaded, the comparison could not be made, and that is this item's finding.
-            return new ShapeItemResult(name, fullName, ShapeFailureDescriber.Of(ShapeFailureKind.NotWritable, exception.GetType().Name), []);
-        }
+        return ShapeItemResult.Of(type, storedJson, () => serializer.FromJson(type, storedJson), serializer.ToJson, compare);
     }
 }
