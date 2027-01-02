@@ -109,7 +109,7 @@ public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverK
 
         // The host reads through the outage, as a page that refreshes does.
         Stopwatch clock = Stopwatch.StartNew();
-        await DockerCli.StopAsync(broker.ContainerId);
+        await broker.StopAsync();
         Line(log, "broker stopped", clock);
 
         using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -126,7 +126,7 @@ public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverK
         bool read = await Task.Run(() => SpinWait.SpinUntil(() => describer.Failures > 0 && committer.Failures > 0, FirstFailureBound), Token);
         read.Should().BeTrue($"each read must have failed Unavailable during the outage before the broker is started; DescribeGroup {describer.Failures}, GroupOffsets {committer.Failures}\n{log}");
 
-        await DockerCli.StartAsync(broker.ContainerId);
+        await broker.StartAsync();
         Line(log, "broker started", clock);
 
         // The broker has answered a fresh client's metadata request: a wait on a condition, bounded at 120 s.

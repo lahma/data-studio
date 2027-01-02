@@ -127,7 +127,7 @@ role's or database's own settings for those, otherwise the server's configuratio
 found.
 
 **S02 fires on a Testcontainers Postgres, by design.** The Testcontainers PostgreSQL module starts every server
-with `-c fsync=off -c full_page_writes=off -c synchronous_commit=off` (its `PostgreSqlBuilder`, 4.15.0, "Disable
+with `-c fsync=off -c full_page_writes=off -c synchronous_commit=off` (its `PostgreSqlBuilder`, 4.17.0, "Disable
 durability"). The sample host's throwaway server (D18) and the integration suite's are such servers. So in
 Development the sample shows `synchronous_commit`'s Info and a note about the other two, and under a Production
 environment both are Critical, which is true of that server.

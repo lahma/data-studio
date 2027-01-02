@@ -4,6 +4,7 @@ using System.Reflection;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
 
@@ -110,7 +111,7 @@ public abstract class KafkaFixture : IAsyncLifetime
         string jaas = "org.apache.kafka.common.security.plain.PlainLoginModule required username=\"admin\" password=\"admin-secret\"" + users + ";";
 
         KafkaBuilder builder = new KafkaBuilder(image)
-            // The vendor is named, not left for the builder to read from the image name. Testcontainers.Kafka 4.15.0 finds an unnamed
+            // The vendor is named, not left for the builder to read from the image name. Testcontainers.Kafka 4.17.0 finds an unnamed
             // vendor with `enumValue.Equals(nullableEnum)`, which .NET 11.0.0 answers with a NullReferenceException once the code is
             // optimised (dotnet/runtime#137270): the first containers of a process build, and a later one throws. Naming the vendor
             // keeps the nullable out of that call. Remove this line when the Testcontainers.Kafka in use has testcontainers-dotnet#1830.
@@ -131,11 +132,6 @@ public abstract class KafkaFixture : IAsyncLifetime
             // topics existed at that moment: a scan then found its range gone and said so ("offsets were deleted", log start at the end).
             // A hundred years keeps the fixed instant inside retention; the tests that need records gone delete them (DeleteRecords).
             .WithEnvironment("KAFKA_LOG_RETENTION_HOURS", "876000")
-
-            // Testcontainers 4.15.0's startup script ends KAFKA_ADVERTISED_LISTENERS with a comma when the container has no additional
-            // advertised listener, and Kafka 4.4 refuses an empty entry ("advertised.listeners values must not be empty"; 3.9 tolerates it).
-            // One more listener fixes it. It is bound to the container's own loopback, so nothing outside the container can reach it.
-            .WithListener("localhost:9095")
             .WithLabel(ReuseLabel, ReuseLabelValue(image))
             .WithReuse(reuse);
 
@@ -259,8 +255,8 @@ public abstract class KafkaFixture : IAsyncLifetime
     /// <summary>The host port the broker is bound to; <see langword="null" /> (a port Docker chooses) unless a derived fixture restarts the broker.</summary>
     protected virtual int? HostPort => null;
 
-    /// <summary>The container's id, once it is running.</summary>
-    public string ContainerId => container?.Id ?? throw new InvalidOperationException("The broker is not running.");
+    /// <summary>The container, once <see cref="InitializeAsync" /> has started it.</summary>
+    protected KafkaContainer Container => container ?? throw new InvalidOperationException("The broker is not running.");
 
     /// <summary>Whether this instance asks for a reusable container; <see cref="ShouldReuse" /> unless a derived fixture needs a broker of its own.</summary>
     protected virtual bool Reuse => ShouldReuse;
@@ -404,14 +400,10 @@ public sealed class TlsKafka4Fixture : KafkaFixture
     /// <inheritdoc />
     protected override KafkaBuilder Customize(KafkaBuilder builder) =>
         builder
-            // TC-0 is the loopback listener Testcontainers adds for the one WithListener call of the plain broker (see CreateContainer), which the map must still name.
-            .WithEnvironment("KAFKA_LISTENER_SECURITY_PROTOCOL_MAP", "BROKER:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT:SASL_SSL,TC-0:PLAINTEXT")
+            .WithEnvironment("KAFKA_LISTENER_SECURITY_PROTOCOL_MAP", "BROKER:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT:SASL_SSL")
             .WithEnvironment("KAFKA_SSL_KEYSTORE_TYPE", "PEM")
             .WithEnvironment("KAFKA_SSL_KEYSTORE_LOCATION", KeystorePath)
-            .WithResourceMapping(
-                certificates.BrokerKeystore,
-                KeystorePath,
-                0b110_100_100); // rw-r--r--: the broker's user reads it
+            .WithResourceMapping(certificates.BrokerKeystore, FilePath.Of(KeystorePath)); // rw-r--r-- by default: the broker's user reads it
 
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
@@ -580,15 +572,15 @@ public sealed class MutualTlsKafka4Fixture : KafkaFixture
     /// <inheritdoc />
     protected override KafkaBuilder Customize(KafkaBuilder builder) =>
         builder
-            .WithEnvironment("KAFKA_LISTENER_SECURITY_PROTOCOL_MAP", "BROKER:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT:SSL,TC-0:PLAINTEXT")
+            .WithEnvironment("KAFKA_LISTENER_SECURITY_PROTOCOL_MAP", "BROKER:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT:SSL")
             .WithEnvironment("KAFKA_SSL_KEYSTORE_TYPE", "PEM")
             .WithEnvironment("KAFKA_SSL_KEYSTORE_LOCATION", KeystorePath)
             .WithEnvironment("KAFKA_SSL_TRUSTSTORE_TYPE", "PEM")
             .WithEnvironment("KAFKA_SSL_TRUSTSTORE_LOCATION", TruststorePath)
             .WithEnvironment("KAFKA_SSL_CLIENT_AUTH", "required")
             .WithEnvironment("KAFKA_SSL_PRINCIPAL_MAPPING_RULES", "RULE:^CN=([a-zA-Z0-9.-]+)$/$1/,DEFAULT")
-            .WithResourceMapping(certificates.BrokerKeystore, KeystorePath, 0b110_100_100)
-            .WithResourceMapping(certificates.CaPem, TruststorePath, 0b110_100_100);
+            .WithResourceMapping(certificates.BrokerKeystore, FilePath.Of(KeystorePath))
+            .WithResourceMapping(certificates.CaPem, FilePath.Of(TruststorePath));
 
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
@@ -619,8 +611,8 @@ public sealed class FreshKafkaFixture(string image) : KafkaFixture(image)
 }
 
 /// <summary>
-/// A broker of its own that a test stops and starts again, as <c>docker stop</c> and <c>docker start</c> do (issue #97): never reused, bound to a
-/// host port picked when the fixture is built so that its advertised address survives the restart.
+/// A broker of its own that a test stops and starts again (issue #97): never reused, bound to a host port picked when the fixture is built so that
+/// its advertised address survives the restart.
 /// </summary>
 /// <param name="image">The image.</param>
 public sealed class RestartableKafkaFixture(string image) : KafkaFixture(image)
@@ -632,6 +624,15 @@ public sealed class RestartableKafkaFixture(string image) : KafkaFixture(image)
 
     /// <inheritdoc />
     protected override int? HostPort => hostPort;
+
+    /// <summary>Stops the broker gracefully; Docker kills it after ten seconds.</summary>
+    public Task StopAsync() => Container.StopAsync();
+
+    /// <summary>
+    /// Starts the stopped broker again. By Testcontainers and not by <c>docker start</c>: since 4.17.0 a container that starts again waits for the
+    /// startup script Testcontainers copies into it, and a broker started behind its back never runs.
+    /// </summary>
+    public Task StartAsync() => Container.StartAsync();
 
     private static int FreePort()
     {
@@ -748,24 +749,6 @@ internal static class DockerCli
     {
         string output = await RunAsync("inspect", "--format", "{{range .Mounts}}{{if .Name}}{{.Name}} {{end}}{{end}}", containerId);
         return output.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
-
-    /// <summary>Stops a container, as <c>docker stop</c> does (a graceful stop, then a kill after ten seconds). Throws when docker exits non-zero.</summary>
-    /// <param name="containerId">The container.</param>
-    public static Task StopAsync(string containerId) => RunCheckedAsync("stop", containerId);
-
-    /// <summary>Starts a stopped container again, as <c>docker start</c> does. Throws when docker exits non-zero.</summary>
-    /// <param name="containerId">The container.</param>
-    public static Task StartAsync(string containerId) => RunCheckedAsync("start", containerId);
-
-    private static async Task RunCheckedAsync(params string[] arguments)
-    {
-        (int exitCode, _, string error) = await RunWithResultAsync(arguments);
-
-        if (exitCode != 0)
-        {
-            throw new InvalidOperationException($"docker {string.Join(' ', arguments)} exited with code {exitCode}: {error.Trim()}");
-        }
     }
 
     /// <summary>Removes volumes; one that is already gone is not an error.</summary>

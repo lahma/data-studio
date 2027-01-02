@@ -41,7 +41,7 @@ public sealed class DekafOutageLiveTests
 
         (await reads.MetadataAsync(key, Token)).IsOk.Should().BeTrue("the first read answers, so that the client has a connection to lose");
 
-        await DockerCli.StopAsync(broker.ContainerId);
+        await broker.StopAsync();
 
         Stopwatch clock = Stopwatch.StartNew();
         WireResult<WireMetadata> outage = await reads.MetadataAsync(key, Token).WaitAsync(RequestTimeout + Margin + Margin, Token);

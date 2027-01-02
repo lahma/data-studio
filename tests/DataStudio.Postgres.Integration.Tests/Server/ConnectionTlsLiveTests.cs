@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
 
 using Npgsql;
@@ -232,8 +233,8 @@ public sealed class TlsServerFixture : IAsyncLifetime
 
         container = new PostgreSqlBuilder("postgres:17-alpine")
             .WithReuse(false)
-            .WithResourceMapping(certificatePem, "/etc/ms-tls/server.crt", Postgres, Postgres, UnixFileModes.UserRead | UnixFileModes.UserWrite | UnixFileModes.GroupRead | UnixFileModes.OtherRead)
-            .WithResourceMapping(keyPem, "/etc/ms-tls/server.key", Postgres, Postgres, UnixFileModes.UserRead | UnixFileModes.UserWrite)
+            .WithResourceMapping(certificatePem, FilePath.Of("/etc/ms-tls/server.crt"), Postgres, Postgres, UnixFileModes.UserRead | UnixFileModes.UserWrite | UnixFileModes.GroupRead | UnixFileModes.OtherRead)
+            .WithResourceMapping(keyPem, FilePath.Of("/etc/ms-tls/server.key"), Postgres, Postgres, UnixFileModes.UserRead | UnixFileModes.UserWrite)
             .WithCommand("-c", "ssl=on")
             .WithCommand("-c", "ssl_cert_file=/etc/ms-tls/server.crt")
             .WithCommand("-c", "ssl_key_file=/etc/ms-tls/server.key")
