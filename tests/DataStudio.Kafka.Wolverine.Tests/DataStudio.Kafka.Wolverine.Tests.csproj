@@ -10,7 +10,7 @@
     <NoWarn>$(NoWarn);CS1574</NoWarn>
     <!-- Selects the adapter's Microsoft.Extensions.* rows in Directory.Packages.props (10.0.15, what the Dekaf of WolverineFx.Kafka 7.0.0 asks for), as the adapter does. -->
     <DataStudioKafkaWolverinePinsExtensions>true</DataStudioKafkaWolverinePinsExtensions>
-    <SharedTestFiles>Baseline;ModuleVersionGuardContract;RepositoryRoot;SuiteCultureTests;WordsSnapshot;IlCode</SharedTestFiles>
+    <SharedTestFiles>Baseline;ModuleVersionGuardContract;RepositoryRoot;SuiteCultureTests;WordsSnapshot;IlCode;PublicSurface</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>

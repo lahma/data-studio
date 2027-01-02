@@ -11,7 +11,7 @@
     <DataStudioSqliteBundle>true</DataStudioSqliteBundle>
     <SharedTestFiles>
       Baseline;BunitConventionTests;ModuleVersionGuardContract;RepositoryRoot;RowKeysScript;SuiteCultureTests;TestAuthenticationStateProvider;
-      WordsSnapshot;IlCode
+      WordsSnapshot;IlCode;AsyncVoidContract;PublicSurface
     </SharedTestFiles>
   </PropertyGroup>
 

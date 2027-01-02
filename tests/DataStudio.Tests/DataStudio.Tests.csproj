@@ -10,7 +10,7 @@
     <IsTestProject>true</IsTestProject>
     <!-- The linked SourceScanner.cs documents itself with crefs to the Marten suite's tests (CS1574), which this project does not compile. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
-    <SharedTestFiles>Baseline;ComposedRailAssertions;LogEventScan;RepositoryRoot;SourceScanner;SuiteCultureTests</SharedTestFiles>
+    <SharedTestFiles>Baseline;ComposedRailAssertions;LogEventScan;RepositoryRoot;SourceScanner;SuiteCultureTests;PublicSurface</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>

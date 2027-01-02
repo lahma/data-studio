@@ -1,9 +1,5 @@
 using DataStudio.Marten.Tests.Conventions;
 
-using Microsoft.AspNetCore.Components;
-
-using PublicApiGenerator;
-
 namespace DataStudio.Postgres.Tests;
 
 /// <summary>
@@ -29,7 +25,7 @@ public class PublicApiTest
     [Fact]
     public void The_public_api_has_not_changed_unintentionally()
     {
-        Baseline.Verify("Verify/PublicApiTest_DataStudioPostgres.txt", PublicApi(typeof(PostgresOptions).Assembly));
+        Baseline.Verify("Verify/PublicApiTest_DataStudioPostgres.txt", PublicSurface.Of(typeof(PostgresOptions).Assembly));
     }
 
     /// <summary>
@@ -40,7 +36,7 @@ public class PublicApiTest
     [Fact]
     public void The_diagnostics_public_api_has_not_changed_unintentionally()
     {
-        Baseline.Verify("Verify/PublicApiTest_DataStudioPostgresDiagnostics.txt", PublicApi(typeof(PostgresDiagnosticsOptions).Assembly));
+        Baseline.Verify("Verify/PublicApiTest_DataStudioPostgresDiagnostics.txt", PublicSurface.Of(typeof(PostgresDiagnosticsOptions).Assembly));
     }
 
     /// <summary>
@@ -51,7 +47,7 @@ public class PublicApiTest
     [Fact]
     public void The_database_core_public_api_is_empty()
     {
-        PublicApi(typeof(DataStudio.Database.Services.StudioScope).Assembly).Should().BeNullOrWhiteSpace(
+        PublicSurface.Of(typeof(DataStudio.Database.Services.StudioScope).Assembly).Should().BeNullOrWhiteSpace(
             "the core's surface is the empty one: a public type here would be an API nobody designed");
     }
 
@@ -62,37 +58,8 @@ public class PublicApiTest
     [Fact]
     public void The_database_kit_public_api_is_empty()
     {
-        PublicApi(typeof(DataStudio.Database.Services.Settings.DatabaseKitRegistration).Assembly).Should().BeNullOrWhiteSpace(
+        PublicSurface.Of(typeof(DataStudio.Database.Services.Settings.DatabaseKitRegistration).Assembly).Should().BeNullOrWhiteSpace(
             "the kit's surface is the empty one: a public type here would be an API nobody designed");
-    }
-
-    private static string PublicApi(System.Reflection.Assembly assembly)
-    {
-        var options = new ApiGeneratorOptions
-        {
-            // The same generator options as the Marten module's baseline, for the same reasons.
-            ExcludeAttributes =
-            [
-                "System.Diagnostics.DebuggerDisplayAttribute",
-                "System.Reflection.AssemblyMetadataAttribute",
-                "System.Runtime.CompilerServices.CompilerGeneratedAttribute",
-                "System.Runtime.CompilerServices.InternalsVisibleToAttribute",
-                "System.Runtime.CompilerServices.IsReadOnlyAttribute",
-                "System.Runtime.CompilerServices.NullableAttribute",
-                "System.Runtime.CompilerServices.NullableContextAttribute",
-                "System.Runtime.CompilerServices.RefSafetyRulesAttribute",
-                "System.Runtime.Versioning.TargetFrameworkAttribute",
-            ],
-
-            TreatRecordsAsClasses = false,
-
-            // D20: Blazor components are the studio's UI, not API anyone calls; _Imports is the @using list.
-            ExcludeTypes = assembly.GetExportedTypes()
-                .Where(static type => typeof(IComponent).IsAssignableFrom(type) || type.Name == "_Imports")
-                .ToArray(),
-        };
-
-        return assembly.GeneratePublicApi(options);
     }
 
     /// <summary>
@@ -105,13 +72,13 @@ public class PublicApiTest
     [Fact]
     public void The_public_types_are_the_registration_types_the_inbound_types_and_the_diagnostics_read_model()
     {
-        Exported(typeof(PostgresOptions).Assembly).Should().Equal(
+        PublicSurface.Types(typeof(PostgresOptions).Assembly).Should().Equal(
             "DataStudio.Postgres.PostgresCapabilities",
             "DataStudio.Postgres.PostgresOptions",
             "DataStudio.Postgres.PostgresResource",
             "DataStudio.PostgresDataStudioBuilderExtensions");
 
-        Exported(typeof(PostgresDiagnosticsOptions).Assembly).Should().Equal(
+        PublicSurface.Types(typeof(PostgresDiagnosticsOptions).Assembly).Should().Equal(
             "DataStudio.Postgres.IPostgresCapacitySource",
             "DataStudio.Postgres.IPostgresConnectionHistoryStore",
             "DataStudio.Postgres.IPostgresDatabaseSource",
@@ -159,14 +126,6 @@ public class PublicApiTest
     [Fact]
     public void The_database_core_has_no_public_type()
     {
-        Exported(typeof(DataStudio.Database.Services.StudioScope).Assembly).Should().BeEmpty("the core is internal to the packages built on it");
+        PublicSurface.Types(typeof(DataStudio.Database.Services.StudioScope).Assembly).Should().BeEmpty("the core is internal to the packages built on it");
     }
-
-    private static string[] Exported(System.Reflection.Assembly assembly) =>
-    [
-        .. assembly.GetExportedTypes()
-            .Where(static type => !typeof(IComponent).IsAssignableFrom(type) && type.Name != "_Imports")
-            .Select(static type => type.FullName!)
-            .Order(StringComparer.Ordinal),
-    ];
 }

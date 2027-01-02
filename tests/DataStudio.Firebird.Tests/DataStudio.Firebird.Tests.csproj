@@ -10,7 +10,7 @@
     <DataStudioFirebirdPinsFirebird>true</DataStudioFirebirdPinsFirebird>
     <SharedTestFiles>
       Baseline;BunitConventionTests;ManualTimeProvider;ModuleVersionGuardContract;RepositoryRoot;SuiteCultureTests;TestAuthenticationStateProvider;
-      WordsSnapshot;IlCode
+      WordsSnapshot;IlCode;AsyncVoidContract;PublicSurface
     </SharedTestFiles>
   </PropertyGroup>
 
