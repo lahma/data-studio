@@ -6,7 +6,6 @@ using JasperFx.Descriptors;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Health;
-using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 

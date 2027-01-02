@@ -88,7 +88,7 @@ public class RewindReachLiveTests(PostgresFixture postgres) : IAsyncLifetime
             .AddAsyncDaemon(DaemonMode.Solo);
 
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         builder.Services.AddSingleton<IAuthorizationService>(policy);
         builder.Services.AddDataStudio().AddMarten(options =>
         {

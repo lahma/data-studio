@@ -112,7 +112,7 @@ public sealed class EventTagsFixture(PostgresFixture postgres) : IAsyncLifetime
 
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddSingleton(store);
 
         services.AddDataStudio().AddMarten(options =>

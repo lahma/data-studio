@@ -147,7 +147,7 @@ public sealed class ModulePagesBrowserTests(BrowserSuiteFixture fixture) : Sqlit
     public Task The_SQLite_overviews_longest_fact_stays_on_its_line_at_375_px_and_a_wrapped_row_starts_with_no_dot() =>
         AdminAsync("overview-facts-narrow", studio => OverviewAnatomy.FactsStayOnTheirLineAsync(studio, "the SQLite overview", () => OpenOverviewAsync(studio)));
 
-    private async Task OpenOverviewAsync(StudioPage studio)
+    private static async Task OpenOverviewAsync(StudioPage studio)
     {
         await OpenAsync(studio, string.Empty);
         await studio.Page.Locator(".ms-fact-line .ms-fact").First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });

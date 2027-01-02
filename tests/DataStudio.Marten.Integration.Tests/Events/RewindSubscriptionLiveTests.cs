@@ -87,7 +87,7 @@ public class RewindSubscriptionLiveTests(PostgresFixture postgres) : IAsyncLifet
 
         // What a Blazor circuit supplies and a generic host does not.
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         builder.Services.AddDataStudio().AddMarten(options =>
         {

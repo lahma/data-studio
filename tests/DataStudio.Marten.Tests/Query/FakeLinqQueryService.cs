@@ -1,5 +1,4 @@
 using DataStudio.Marten.Services.Query;
-using DataStudio.Marten.Tests.Support;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Query;

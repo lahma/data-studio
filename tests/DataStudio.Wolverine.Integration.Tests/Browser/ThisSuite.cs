@@ -1,5 +1,3 @@
-using DataStudio.Wolverine.Integration.Tests;
-
 namespace DataStudio.Tests.Browser;
 
 public static partial class BrowserAvailability

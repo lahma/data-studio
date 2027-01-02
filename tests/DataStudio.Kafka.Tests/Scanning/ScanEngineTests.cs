@@ -2,7 +2,6 @@ using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Core.Windows;
-using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

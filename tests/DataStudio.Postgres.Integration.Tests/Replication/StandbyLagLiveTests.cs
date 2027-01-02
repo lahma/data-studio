@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Integration.Tests.Health;
 using DataStudio.Postgres.Integration.Tests.Versions;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;

@@ -10,35 +10,9 @@ public partial class StylesheetTests
 {
     private const string Ux3DetailKafkaHeader = "UX3-DETAIL-KAFKA: the Kafka record and topic pages as detail pages (D55)";
 
-    private static string Ux3DetailKafkaSection()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        int start = css.IndexOf(Ux3DetailKafkaHeader, StringComparison.Ordinal);
-        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
+    private static string Ux3DetailKafkaSection() => SectionOf(Ux3DetailKafkaHeader);
 
-        int next = css.IndexOf("\n/* =====", start, StringComparison.Ordinal);
-        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
-        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
-
-        return CommentExpression().Replace(section, string.Empty);
-    }
-
-    private static string BeforeUx3DetailKafka()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        return CommentExpression().Replace(css[..css.IndexOf("/* ===== " + Ux3DetailKafkaHeader, StringComparison.Ordinal)], string.Empty);
-    }
-
-    [Fact]
-    public void The_UX3_DETAIL_KAFKA_section_is_appended_once_after_UX3_QUERY_ROWS()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-
-        css.IndexOf("/* ===== " + Ux3DetailKafkaHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(
-            css.IndexOf("/* ===== UX3-QUERY-ROWS", StringComparison.Ordinal),
-            "D26: a section is appended, so a later one wins by source order");
-        css.Split("/* ===== " + Ux3DetailKafkaHeader, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
-    }
+    private static string BeforeUx3DetailKafka() => BeforeSection(Ux3DetailKafkaHeader);
 
     [Fact]
     public void Every_class_in_the_detail_section_is_prefixed_and_no_colour_is_a_literal()
@@ -82,12 +56,6 @@ public partial class StylesheetTests
                 declaredEarlier.Should().BeTrue($"'.{name}' is a context of this section, and an earlier section owns it");
             }
         }
-    }
-
-    [Fact]
-    public void The_detail_section_holds_no_has()
-    {
-        Ux3DetailKafkaSection().Should().NotContain(":has(");
     }
 
     [Fact]

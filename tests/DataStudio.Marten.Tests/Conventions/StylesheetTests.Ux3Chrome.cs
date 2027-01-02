@@ -10,72 +10,7 @@ public partial class StylesheetTests
 {
     private const string Ux3ChromeHeader = "UX3-CHROME: the rail's folds, the front page's badges, the Kafka progress popover (D55)";
 
-    private static string Ux3ChromeSection()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        int start = css.IndexOf(Ux3ChromeHeader, StringComparison.Ordinal);
-        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
-
-        int next = css.IndexOf("\n/* =====", start, StringComparison.Ordinal);
-        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
-        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
-
-        return CommentExpression().Replace(section, string.Empty);
-    }
-
-    private static string BeforeUx3Chrome()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        return CommentExpression().Replace(css[..css.IndexOf("/* ===== " + Ux3ChromeHeader, StringComparison.Ordinal)], string.Empty);
-    }
-
-    [Fact]
-    public void The_UX3_CHROME_section_is_appended_once_after_UX3_HEALTH()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-
-        css.IndexOf("/* ===== " + Ux3ChromeHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(
-            css.IndexOf("/* ===== " + Ux3HealthHeader + " ===== */", StringComparison.Ordinal),
-            "D26: a section is appended, so a later one wins by source order");
-        css.Split("/* ===== " + Ux3ChromeHeader, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
-    }
-
-    [Fact]
-    public void Every_selector_in_the_chrome_section_is_prefixed_and_no_colour_is_a_literal()
-    {
-        string section = Ux3ChromeSection();
-
-        List<string> selectors = [.. AllSelectors(section).Where(static x => x.Length > 0)];
-        selectors.Should().NotBeEmpty();
-        selectors.Should().OnlyContain(static x => x.StartsWith(".ms-", StringComparison.Ordinal), "every class is ms- prefixed (hard rule 3)");
-        Regex.IsMatch(section, "#[0-9a-fA-F]{3,8}\\b").Should().BeFalse("colours come from the tokens");
-    }
-
-    /// <summary>A class this section declares is new: none an earlier section owns (the rail's own section heading, the badges and the front tiles are only worn here, never restyled).</summary>
-    [Fact]
-    public void No_class_the_chrome_section_declares_is_declared_anywhere_earlier_in_the_file()
-    {
-        string section = Ux3ChromeSection();
-        string earlier = BeforeUx3Chrome();
-
-        var classes = Regex.Matches(section, @"\.(?<name>ms-[A-Za-z0-9_-]+)", RegexOptions.None, TimeSpan.FromSeconds(5))
-            .Select(static m => m.Groups["name"].Value)
-            .Distinct()
-            .ToList();
-        classes.Should().NotBeEmpty();
-
-        foreach (string name in classes)
-        {
-            Regex.IsMatch(earlier, @"\." + Regex.Escape(name) + @"(?![A-Za-z0-9_-])", RegexOptions.None, TimeSpan.FromSeconds(5))
-                .Should().BeFalse($"'.{name}' is declared before this section; the section would change it everywhere it is used");
-        }
-    }
-
-    [Fact]
-    public void The_chrome_section_holds_no_has()
-    {
-        Ux3ChromeSection().Should().NotContain(":has(");
-    }
+    private static string Ux3ChromeSection() => SectionOf(Ux3ChromeHeader);
 
     /// <summary>What needs attention is never folded away: a folded section's summary wears its entries' badges, and an open one leaves them to the entries.</summary>
     [Fact]

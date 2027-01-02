@@ -18,24 +18,9 @@ public partial class StylesheetTests
         "ms-event-filter", "ms-event-filter-label", "ms-input", // the Dead letters page's filters: the label beside its box, one line, from 1200 px
     ];
 
-    private static string Ux3FinalSection()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        int start = css.IndexOf(Ux3FinalHeader, StringComparison.Ordinal);
-        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
+    private static string Ux3FinalSection() => SectionOf(Ux3FinalHeader);
 
-        int next = css.IndexOf("\n/* =====", start, StringComparison.Ordinal);
-        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
-        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
-
-        return CommentExpression().Replace(section, string.Empty);
-    }
-
-    private static string BeforeUx3Final()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        return CommentExpression().Replace(css[..css.IndexOf("/* ===== " + Ux3FinalHeader, StringComparison.Ordinal)], string.Empty);
-    }
+    private static string BeforeUx3Final() => BeforeSection(Ux3FinalHeader);
 
     [Fact]
     public void The_UX3_FINAL_section_is_appended_once_after_UX3_POLISH_2_and_before_UX3_BRAND()
@@ -47,18 +32,6 @@ public partial class StylesheetTests
         final.Should().BeGreaterThan(css.IndexOf("/* ===== " + Ux3Polish2Header + " ===== */", StringComparison.Ordinal), "D26: a section is appended, so a later one wins by source order");
         final.Should().BeLessThan(css.IndexOf(Ux3BrandBanner, StringComparison.Ordinal), "it is a page section, and the page sections stand before UX3-BRAND and UX3-LOOK, which end the stylesheet");
         css.IndexOf("/* ===== " + Ux3LookHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(final, "UX3-LOOK stays last");
-    }
-
-    [Fact]
-    public void Every_selector_in_the_final_section_is_prefixed_and_no_colour_is_a_literal()
-    {
-        string section = Ux3FinalSection();
-
-        List<string> selectors = [.. AllSelectors(section).Where(static x => x.Length > 0)];
-        selectors.Should().NotBeEmpty();
-        selectors.Should().OnlyContain(static x => x.StartsWith(".ms-", StringComparison.Ordinal), "every class is ms- prefixed (hard rule 3)");
-        Regex.IsMatch(section, "#[0-9a-fA-F]{3,8}\\b").Should().BeFalse("colours come from the tokens");
-        section.Should().NotContain(":has(");
     }
 
     /// <summary>A class the section declares is new, unless it is one of the earlier classes it restyles on purpose, named above.</summary>

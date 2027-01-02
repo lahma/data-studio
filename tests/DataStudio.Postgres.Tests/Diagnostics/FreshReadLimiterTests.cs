@@ -1,5 +1,4 @@
 using DataStudio.Postgres.Services.Diagnostics;
-using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Diagnostics;
 

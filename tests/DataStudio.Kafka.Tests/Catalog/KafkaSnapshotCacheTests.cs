@@ -1,5 +1,4 @@
 using DataStudio.Kafka.Core.Catalog;
-using DataStudio.Kafka.Tests.Support;
 
 using DataStudio.Postgres.Tests.Support;
 

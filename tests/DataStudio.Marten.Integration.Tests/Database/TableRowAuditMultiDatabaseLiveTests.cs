@@ -83,7 +83,7 @@ public class TableRowAuditMultiDatabaseLiveTests(TableRowAuditMultiDatabaseLiveT
 
             services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Trace).AddProvider(logs));
             services.AddAuthorization();
-            services.AddSingleton<AuthenticationStateProvider, TableRowDemoFixture.SignedIn>();
+            services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("row-reader"));
             services.AddSingleton<IDocumentStore>(Store);
 
             services.AddDataStudio().AddMarten(options =>

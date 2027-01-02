@@ -1,7 +1,6 @@
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 

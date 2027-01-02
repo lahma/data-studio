@@ -8,41 +8,7 @@ public partial class StylesheetTests
 {
     private const string Ux3KitHeader = "UX3-KIT: the shared page parts (D55)";
 
-    /// <summary>The section's rules, comments removed, read out of the file by its header (D26).</summary>
-    private static string Ux3KitSection()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        int start = css.IndexOf(Ux3KitHeader, StringComparison.Ordinal);
-        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
-
-        int next = css.IndexOf("\n/* =====", start, StringComparison.Ordinal);
-        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
-        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
-
-        return CommentExpression().Replace(section, string.Empty);
-    }
-
-    [Fact]
-    public void The_UX3_KIT_section_is_appended_after_V2_C()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-
-        css.IndexOf("/* ===== " + Ux3KitHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(
-            css.IndexOf("V2-C: the shell's front page", StringComparison.Ordinal),
-            "D26: a section is appended, so a later one wins by source order");
-        css.Split("/* ===== " + Ux3KitHeader, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
-    }
-
-    [Fact]
-    public void Every_selector_in_the_section_is_prefixed_and_no_colour_is_a_literal()
-    {
-        string section = Ux3KitSection();
-
-        List<string> selectors = [.. AllSelectors(section).Where(static x => x.Length > 0)];
-        selectors.Should().NotBeEmpty();
-        selectors.Should().OnlyContain(static x => x.StartsWith(".ms-", StringComparison.Ordinal), "every class is ms- prefixed (hard rule 3)");
-        System.Text.RegularExpressions.Regex.IsMatch(section, "#[0-9a-fA-F]{3,8}\\b").Should().BeFalse("colours come from the tokens");
-    }
+    private static string Ux3KitSection() => SectionOf(Ux3KitHeader);
 
     [Fact]
     public void A_closed_About_is_not_displayed_whatever_else_says()

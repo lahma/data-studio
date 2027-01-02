@@ -8,18 +8,7 @@ public partial class StylesheetTests
 {
     private const string Ux3PlanHeader = "UX3-PLAN: the Plan page as a workbench (D55)";
 
-    private static string Ux3PlanSection()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        int start = css.IndexOf("/* ===== " + Ux3PlanHeader, StringComparison.Ordinal);
-        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
-
-        int next = css.IndexOf("\n/* =====", start + 10, StringComparison.Ordinal);
-        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
-        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
-
-        return CommentExpression().Replace(section, string.Empty);
-    }
+    private static string Ux3PlanSection() => SectionOf(Ux3PlanHeader);
 
     [Fact]
     public void The_plan_views_statistics_are_one_wrapping_row_with_no_card()

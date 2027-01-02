@@ -4,7 +4,6 @@ using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf.Wire;
 
 using DataStudio.Kafka.Tests.Scanning;
-using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

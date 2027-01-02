@@ -12,7 +12,6 @@ using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Tests.Components;
-using DataStudio.Postgres.Tests.Support;
 
 using ReplicationPage = DataStudio.Postgres.Components.Pages.Replication.Replication;
 

@@ -2,8 +2,6 @@ using DataStudio.Database.Services.Live;
 using DataStudio.Services.Settings;
 using JasperFx.Descriptors;
 
-using DataStudio.Marten.Tests.Support;
-
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;

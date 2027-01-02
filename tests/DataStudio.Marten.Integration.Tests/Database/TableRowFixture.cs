@@ -207,7 +207,7 @@ internal sealed class RowsHost(ServiceProvider provider) : IAsyncDisposable
         });
 
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, TableRowDemoFixture.SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("row-reader"));
 
         services.AddMarten(options =>
         {

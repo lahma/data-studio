@@ -102,7 +102,7 @@ public class PerTenantRewindLiveTests(PostgresFixture postgres) : IAsyncLifetime
 
         // Both policies set and asked of a fake that allows everything until a test narrows it - the reach tests' visitor.
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         builder.Services.AddSingleton<IAuthorizationService>(policy);
         builder.Services.AddDataStudio().AddMarten(options =>
         {

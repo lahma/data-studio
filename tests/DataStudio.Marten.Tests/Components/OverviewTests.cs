@@ -7,7 +7,6 @@ using JasperFx.Events;
 using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Events;
-using DataStudio.Marten.Tests.Support;
 using DataStudio.Database.Services;
 using DataStudio.Services;
 

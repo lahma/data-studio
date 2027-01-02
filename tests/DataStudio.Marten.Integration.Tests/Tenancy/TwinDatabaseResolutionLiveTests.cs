@@ -1,5 +1,4 @@
 using DataStudio.Database.Services;
-using DataStudio.Marten.Integration.Tests.Events;
 using DataStudio.Marten.Services;
 using Marten;
 using Marten.Storage;
@@ -63,7 +62,7 @@ public class TwinDatabaseResolutionLiveTests(PostgresFixture postgres)
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddMarten(Configure);
         services.AddDataStudio().AddMarten();
 

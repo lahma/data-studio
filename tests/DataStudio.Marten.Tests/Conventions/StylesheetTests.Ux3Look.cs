@@ -11,24 +11,9 @@ public partial class StylesheetTests
 {
     private const string Ux3LookHeader = "UX3-LOOK: how the tokens are used (D55)";
 
-    private static string Ux3LookSection()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        int start = css.IndexOf(Ux3LookHeader, StringComparison.Ordinal);
-        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
+    private static string Ux3LookSection() => SectionOf(Ux3LookHeader);
 
-        int next = css.IndexOf("\n/* =====", start, StringComparison.Ordinal);
-        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
-        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
-
-        return CommentExpression().Replace(section, string.Empty);
-    }
-
-    private static string BeforeUx3Look()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        return CommentExpression().Replace(css[..css.IndexOf("/* ===== " + Ux3LookHeader, StringComparison.Ordinal)], string.Empty);
-    }
+    private static string BeforeUx3Look() => BeforeSection(Ux3LookHeader);
 
     [Fact]
     public void The_UX3_LOOK_section_is_appended_once_after_UX3_BRAND_and_last()

@@ -6,7 +6,6 @@ using DataStudio.Postgres.Components.Pages.Maintenance;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Maintenance;
-using DataStudio.Postgres.Tests.Support;
 using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;

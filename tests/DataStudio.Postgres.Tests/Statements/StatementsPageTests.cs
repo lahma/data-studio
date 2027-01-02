@@ -18,7 +18,6 @@ using DataStudio.Postgres.Tests.Components;
 using static DataStudio.Postgres.Tests.Statements.StatementsTestFacts;
 
 using StatementsPage = DataStudio.Postgres.Components.Pages.Statements.Statements;
-using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Statements;
 

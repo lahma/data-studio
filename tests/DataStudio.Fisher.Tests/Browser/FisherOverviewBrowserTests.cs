@@ -107,7 +107,7 @@ public sealed class FisherOverviewBrowserTests(BrowserSuiteFixture fixture) : Fi
     public Task The_Fisher_overviews_longest_fact_stays_on_its_line_at_375_px_and_a_wrapped_row_starts_with_no_dot() =>
         AdminAsync("overview-facts-narrow", studio => OverviewAnatomy.FactsStayOnTheirLineAsync(studio, "the Fisher overview", () => OpenOverviewAsync(studio)));
 
-    private async Task OpenOverviewAsync(StudioPage studio)
+    private static async Task OpenOverviewAsync(StudioPage studio)
     {
         await OpenAsync(studio, string.Empty);
         await studio.Page.WaitForFunctionAsync("() => [...document.querySelectorAll('.ms-fact-label')].some(x => /^databases?$/.test(x.textContent.trim()))", null, new PageWaitForFunctionOptions { Timeout = 30_000 });

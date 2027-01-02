@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 
 using DataStudio.Postgres.Components.Pages.Database;
-using DataStudio.Postgres.Tests.Support;
 using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Postgres.Tests.Components;

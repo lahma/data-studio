@@ -1,5 +1,3 @@
-using DataStudio.Postgres.Integration.Tests;
-
 namespace DataStudio.Tests.Browser;
 
 public static partial class BrowserAvailability

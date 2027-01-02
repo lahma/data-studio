@@ -146,8 +146,6 @@
 
                 @* Keyed on the position: a relation with no key can hold two identical rows, and a duplicate
                    @key ends the circuit rather than the render. The page is rebuilt whole on every read. *@
-                @* ms-row-item, never ms-row: that is the stylesheet's flex utility, and a flex <tr> is not a
-                   table row. *@
                 <tr class="@(open ? "ms-row-item ms-row-open" : "ms-row-item")"
                     tabindex="0"
                     data-ms-row=""

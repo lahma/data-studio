@@ -1,6 +1,5 @@
 using System.Globalization;
 using DataStudio.Database.Services;
-using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Sample.Marten.Domain;

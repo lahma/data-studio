@@ -5,7 +5,6 @@ using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Contract;
 using DataStudio.Kafka.Tests.Scanning;
-using DataStudio.Kafka.Tests.Support;
 
 using DataStudio.Marten.Tests.Support;
 

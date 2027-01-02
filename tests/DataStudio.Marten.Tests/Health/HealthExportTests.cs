@@ -4,7 +4,6 @@ using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Postgres.Services.Health.Export;
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Projections;
-using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;

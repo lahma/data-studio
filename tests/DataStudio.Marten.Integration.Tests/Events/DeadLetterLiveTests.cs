@@ -279,7 +279,7 @@ public class DeadLetterLiveTests(PoisonStoreFixture fixture) : IClassFixture<Poi
 
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddSingleton(store);
 
         services.AddDataStudio().AddMarten(options =>
