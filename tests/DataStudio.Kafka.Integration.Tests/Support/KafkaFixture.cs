@@ -255,8 +255,8 @@ public abstract class KafkaFixture : IAsyncLifetime
     /// <summary>The host port the broker is bound to; <see langword="null" /> (a port Docker chooses) unless a derived fixture restarts the broker.</summary>
     protected virtual int? HostPort => null;
 
-    /// <summary>The container's id, once it is running.</summary>
-    public string ContainerId => container?.Id ?? throw new InvalidOperationException("The broker is not running.");
+    /// <summary>The container, once <see cref="InitializeAsync" /> has started it.</summary>
+    protected KafkaContainer Container => container ?? throw new InvalidOperationException("The broker is not running.");
 
     /// <summary>Whether this instance asks for a reusable container; <see cref="ShouldReuse" /> unless a derived fixture needs a broker of its own.</summary>
     protected virtual bool Reuse => ShouldReuse;
@@ -611,8 +611,8 @@ public sealed class FreshKafkaFixture(string image) : KafkaFixture(image)
 }
 
 /// <summary>
-/// A broker of its own that a test stops and starts again, as <c>docker stop</c> and <c>docker start</c> do (issue #97): never reused, bound to a
-/// host port picked when the fixture is built so that its advertised address survives the restart.
+/// A broker of its own that a test stops and starts again (issue #97): never reused, bound to a host port picked when the fixture is built so that
+/// its advertised address survives the restart.
 /// </summary>
 /// <param name="image">The image.</param>
 public sealed class RestartableKafkaFixture(string image) : KafkaFixture(image)
@@ -624,6 +624,15 @@ public sealed class RestartableKafkaFixture(string image) : KafkaFixture(image)
 
     /// <inheritdoc />
     protected override int? HostPort => hostPort;
+
+    /// <summary>Stops the broker gracefully; Docker kills it after ten seconds.</summary>
+    public Task StopAsync() => Container.StopAsync();
+
+    /// <summary>
+    /// Starts the stopped broker again. By Testcontainers and not by <c>docker start</c>: since 4.17.0 a container that starts again waits for the
+    /// startup script Testcontainers copies into it, and a broker started behind its back never runs.
+    /// </summary>
+    public Task StartAsync() => Container.StartAsync();
 
     private static int FreePort()
     {
@@ -740,24 +749,6 @@ internal static class DockerCli
     {
         string output = await RunAsync("inspect", "--format", "{{range .Mounts}}{{if .Name}}{{.Name}} {{end}}{{end}}", containerId);
         return output.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
-
-    /// <summary>Stops a container, as <c>docker stop</c> does (a graceful stop, then a kill after ten seconds). Throws when docker exits non-zero.</summary>
-    /// <param name="containerId">The container.</param>
-    public static Task StopAsync(string containerId) => RunCheckedAsync("stop", containerId);
-
-    /// <summary>Starts a stopped container again, as <c>docker start</c> does. Throws when docker exits non-zero.</summary>
-    /// <param name="containerId">The container.</param>
-    public static Task StartAsync(string containerId) => RunCheckedAsync("start", containerId);
-
-    private static async Task RunCheckedAsync(params string[] arguments)
-    {
-        (int exitCode, _, string error) = await RunWithResultAsync(arguments);
-
-        if (exitCode != 0)
-        {
-            throw new InvalidOperationException($"docker {string.Join(' ', arguments)} exited with code {exitCode}: {error.Trim()}");
-        }
     }
 
     /// <summary>Removes volumes; one that is already gone is not an error.</summary>
