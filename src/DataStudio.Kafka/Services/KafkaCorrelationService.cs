@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Correlation;
 using DataStudio.Kafka.Core.Decoding;
@@ -392,13 +390,14 @@ internal sealed class KafkaCorrelationService(
 
             if (start.Handle is not { } handle)
             {
-                string text = KafkaText.Refusal(start.Refusal ?? KafkaScanRefusal.ShuttingDown, start.SpentBudget);
-                // A process that is shutting down is a state, not a rule of the studio's: failed. The limiter and the budgets are the engine's rules: refused.
-                await NotRunAsync(input, text, plan.AuditText, (start.Refusal ?? KafkaScanRefusal.ShuttingDown) == KafkaScanRefusal.ShuttingDown ? StudioActionOutcome.Failed : StudioActionOutcome.Refused).ConfigureAwait(false);
+                KafkaScanRefusal why = start.Refusal ?? KafkaScanRefusal.ShuttingDown;
+                string text = KafkaText.Refusal(why, start.SpentBudget);
+                await NotRunAsync(input, text, plan.AuditText, KafkaScanRules.OutcomeOf(why)).ConfigureAwait(false);
                 return new KafkaRelatedStartResult.Refused(text);
             }
 
-            return new KafkaRelatedStartResult.Running(new KafkaSearchRun(handle, plan, result => RecordScan(input, plan, user, result)));
+            KafkaRecordedSearch search = new(input.Cluster, input.Cluster.Key, input.Topics, input.From, input.To, Action, KafkaText.RelatedTarget(input.Subject, input.Topics.Count, input.From, input.To));
+            return new KafkaRelatedStartResult.Running(new KafkaSearchRun(handle, plan, result => KafkaScanRules.RecordSearch(actionLog, logger, search, plan, user, result)));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -446,20 +445,10 @@ internal sealed class KafkaCorrelationService(
         }
 
         // 3. The cluster policy, then both policies for every topic: any refusal refuses the whole request and names nothing.
-        if (!await authorization.IsAuthorizedAsync(cluster, null, null, cancellationToken).ConfigureAwait(false))
+        if (await authorization.FirstRefusalAsync(cluster, names, [KafkaCapability.SearchRecords], cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            actionLog.RecordClusterDenied(cluster, null, topics, authorization.PolicyFor(null) ?? "(none)", Action, target, KafkaCapability.SearchRecords);
+            actionLog.RecordClusterDenied(cluster, refused.Topic, topics, refused.Policy, Action, target, KafkaCapability.SearchRecords);
             return (KafkaText.SearchNamesRefusedTopic, null);
-        }
-
-        foreach (KafkaTopicName name in names)
-        {
-            if (!await authorization.IsAuthorizedAsync(cluster, name.Value, null, cancellationToken).ConfigureAwait(false)
-                || !await authorization.IsAuthorizedAsync(cluster, name.Value, KafkaCapability.SearchRecords, cancellationToken).ConfigureAwait(false))
-            {
-                actionLog.RecordClusterDenied(cluster, name.Value, topics, authorization.PolicyFor(KafkaCapability.SearchRecords) ?? "(none)", Action, target, KafkaCapability.SearchRecords);
-                return (KafkaText.SearchNamesRefusedTopic, null);
-            }
         }
 
         // 4. What the visitor may read, per topic, and each topic's own query. A path is searched only where the payload may be read; a refusal here
@@ -520,25 +509,9 @@ internal sealed class KafkaCorrelationService(
 
     private static string? Bounds(KafkaRelatedInput input, out KafkaTopicName[] names)
     {
-        names = [];
-
-        if (input.Topics.Count is < 1 or > KafkaText.MaxSearchTopics)
+        if (KafkaScanRules.TopicsProblem(input.Topics, out names) is { } topics)
         {
-            return KafkaText.SearchTopicCount;
-        }
-
-        List<KafkaTopicName> parsed = [];
-        foreach (string topic in input.Topics)
-        {
-            if (!KafkaTopicName.TryCreate(topic, out KafkaTopicName name))
-            {
-                return KafkaText.SearchTopicInvalid;
-            }
-
-            if (!parsed.Contains(name))
-            {
-                parsed.Add(name);
-            }
+            return topics;
         }
 
         if (new KafkaWindow(input.From, input.To).Problem is { } problem)
@@ -556,7 +529,6 @@ internal sealed class KafkaCorrelationService(
             return KafkaText.RelatedValueTooLong;
         }
 
-        names = [.. parsed];
         return null;
     }
 
@@ -580,42 +552,6 @@ internal sealed class KafkaCorrelationService(
 
         actionLog.Record(input.Cluster, input.Topics, Action, target, outcome, reason, KafkaCapability.SearchRecords);
         logger.SearchNotRun(user, string.Join(", ", input.Topics), input.Cluster.Key, input.Cluster.TenantId, reason, predicate);
-    }
-
-    /// <summary>Records a search that ran, once, when it ended: the ring entry and event 9600. Needs nothing from a scope that may be disposing.</summary>
-    private void RecordScan(KafkaRelatedInput input, KafkaScanPlan plan, string user, KafkaScanResult? result)
-    {
-        string target = KafkaText.RelatedTarget(input.Subject, input.Topics.Count, input.From, input.To);
-
-        if (result is null)
-        {
-            const string Reason = "The search ended without a result.";
-            actionLog.Record(input.Cluster, input.Topics, Action, target, StudioActionOutcome.Failed, Reason, KafkaCapability.SearchRecords);
-            logger.SearchNotRun(user, string.Join(", ", input.Topics), input.Cluster.Key, input.Cluster.TenantId, Reason, plan.AuditText);
-            return;
-        }
-
-        // The broker's own refusal of READ (NotAuthorized) is a scan that ran and failed: the studio's own guards answered before it started.
-        StudioActionOutcome outcome = result.StopReason is KafkaScanStopReason.Failed or KafkaScanStopReason.Unavailable or KafkaScanStopReason.NotAuthorized
-            ? StudioActionOutcome.Failed
-            : StudioActionOutcome.Succeeded;
-        bool readValues = plan.ReadsValues && plan.Request.Grant.HasFlag(KafkaReadGrant.Payload);
-        string message = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{KafkaDisplay.Count(result.Records, "record")} and {KafkaDisplay.Bytes(result.Bytes)} read; stopped by {result.StopReason}{result.PruningAuditText}; predicate: {plan.AuditText}{(readValues ? "; values read" : string.Empty)}");
-
-        actionLog.Record(input.Cluster, input.Topics, Action, target, outcome, message, readValues ? KafkaCapability.ReadPayloads : KafkaCapability.SearchRecords);
-        logger.SearchRan(
-            user,
-            string.Join(", ", input.Topics),
-            input.Cluster.Key,
-            input.Cluster.TenantId,
-            input.From,
-            input.To,
-            result.Records,
-            result.Bytes,
-            result.StopReason.ToString(),
-            plan.AuditText);
     }
 
     /// <summary>Whether a topic has a correlation field of the seed's kind and store.</summary>
