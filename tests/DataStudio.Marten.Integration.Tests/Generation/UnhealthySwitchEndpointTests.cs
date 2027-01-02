@@ -5,6 +5,7 @@ using System.Text.Json;
 
 using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Sample.Marten;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Marten.Auth;
 using DataStudio.Sample.Marten.Generation;
 

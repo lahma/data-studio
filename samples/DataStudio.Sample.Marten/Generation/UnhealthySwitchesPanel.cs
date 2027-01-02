@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 
-using DataStudio.Sample.Marten.Auth;
+using DataStudio.Sample.Auth;
 
 namespace DataStudio.Sample.Marten.Generation;
 

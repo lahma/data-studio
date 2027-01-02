@@ -23,6 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Shared/Auth/LoginEndpoints.cs" Link="Auth/LoginEndpoints.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Sqlite/DataStudio.Sqlite.csproj" />
   </ItemGroup>
 

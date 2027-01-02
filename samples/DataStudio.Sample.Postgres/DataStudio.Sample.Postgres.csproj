@@ -28,6 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Shared/Auth/LoginEndpoints.cs" Link="Auth/LoginEndpoints.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Postgres/DataStudio.Postgres.csproj" />
     <ProjectReference Include="../DataStudio.Sample.Postgres.Data/DataStudio.Sample.Postgres.Data.csproj" />
   </ItemGroup>

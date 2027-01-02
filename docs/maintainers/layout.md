@@ -179,6 +179,8 @@ src/Shared/                              Source compiled into more than one pack
                                          (ModuleVersionGuard.cs), how a logged value is escaped (LogEscape.cs) and the [Embedded] attribute that keeps
                                          each package's copy its own
 samples/                                 Demo hosts and their demo data; never packed
+samples/Shared/                          What every sample host links instead of copying
+samples/Shared/Auth/                     The demo's sign-in page and its endpoints; each host's users and policies stay its own
 samples/DataStudio.Sample.Marten/             The sample ASP.NET Core host (D18) - README snippet regions
 samples/DataStudio.Sample.Marten.Domain/       The demo domain, shared with the integration tests; deliberately
                                          does NOT reference DataStudio.Marten (D17)
@@ -188,11 +190,11 @@ samples/DataStudio.Sample.Postgres.Data/       The demo data with no Marten in i
                                          their directory - all idempotent. References no studio (D17)
 samples/DataStudio.Sample.Kafka/                  The Kafka sample: the Marten and Kafka modules over throwaway Postgres and Kafka (D18)
 samples/DataStudio.Sample.Kafka/Kafka/            Its Kafka container, seeder and judge
-samples/DataStudio.Sample.Kafka/Auth/             Its cookie sign-in, copied from the Marten sample
+samples/DataStudio.Sample.Kafka/Auth/             Its two demo users and the studio policies
 samples/DataStudio.Sample.Kafka/Wolverine/        Its Wolverine application: the checkout handler, document and startup sender (D-CORR decision 11)
 samples/DataStudio.Sample.Kafka/Properties/       Its launch profile, port 5212
 samples/DataStudio.Sample.Wolverine/               The Wolverine sample (D18; issue #220): Marten and Wolverine in one host on a throwaway PostgreSQL, with the Marten and Wolverine modules mounted, three demo users and a hosted sender of demo traffic
-samples/DataStudio.Sample.Wolverine/Auth/          Its cookie sign-in, copied from the Kafka sample, the three demo users (staff, operator, acme) and the policies for the Wolverine and Marten modules
+samples/DataStudio.Sample.Wolverine/Auth/          The three demo users (staff, operator, acme) and the policies for the Wolverine and Marten modules
 samples/DataStudio.Sample.Wolverine/Messaging/     Its Wolverine application: the messages, the documents of the two Marten stores, the handlers (some fail), the Wolverine configuration and the traffic sender
 samples/DataStudio.Sample.Wolverine/Properties/    Its launch profile, port 5215
 samples/DataStudio.Sample.Postgres/           The Postgres sample host (D18), no Marten: an admin database and three

@@ -11,6 +11,7 @@ using JasperFx.Events.Daemon;
 using DataStudio;
 using DataStudio.Fisher;
 using DataStudio.Sample.Fisher;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Fisher.Auth;
 using DataStudio.Sample.Fisher.Domain;
 
@@ -147,7 +148,7 @@ try
     app.MapDataStudio().RequireAuthorization(SamplePolicies.Studio);
     #endregion
 
-    app.MapLogin();
+    app.MapLogin("Fisher", "throwaway Fisher files", DevUsers.All, DevUsers.Authenticate);
 
     app.MapGet("/", (HttpContext context, IAntiforgery antiforgery) =>
     {

@@ -9,6 +9,7 @@ using Npgsql;
 using DataStudio;
 using DataStudio.Postgres;
 using DataStudio.Sample.Postgres;
+using DataStudio.Sample.Auth;
 using DataStudio.Sample.Postgres.Auth;
 using DataStudio.Sample.Postgres.Data;
 
@@ -122,7 +123,7 @@ app.MapStaticAssets();
 app.MapDataStudio().RequireAuthorization(SamplePolicies.Studio);
 #endregion
 
-app.MapLogin();
+app.MapLogin("Postgres", "a throwaway database", DevUsers.All, DevUsers.Authenticate);
 
 // The default response writer prints only the status word; the codes and counts are in the report's data, for a writer
 // the host chooses. Anonymous, because an orchestrator's probe signs in as nobody.

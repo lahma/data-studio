@@ -6,15 +6,25 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
-namespace DataStudio.Sample.Marten.Auth;
+namespace DataStudio.Sample.Auth;
 
 /// <summary>
-/// A plain HTML login form, because the demo needs the three users to be reachable and nothing more.
+/// A plain HTML login form, because a demo needs its users to be reachable and nothing more. Every sample host links this file; who its users are is its own <c>DevUsers</c>.
 /// </summary>
 internal static class LoginEndpoints
 {
     /// <summary>Maps <c>GET /login</c>, <c>POST /login</c> and <c>POST /logout</c>.</summary>
-    public static void MapLogin(this IEndpointRouteBuilder app)
+    /// <param name="app">The host's endpoints.</param>
+    /// <param name="sample">The sample's name, as the page's title has it: <c>Marten</c>.</param>
+    /// <param name="data">What the demo writes to, for the page's last line: <c>a throwaway database</c>.</param>
+    /// <param name="users">The demo's users and their scopes, for the page's hint.</param>
+    /// <param name="authenticate">The principal of a user name and a password, or <see langword="null" />.</param>
+    public static void MapLogin(
+        this IEndpointRouteBuilder app,
+        string sample,
+        string data,
+        IEnumerable<KeyValuePair<string, string[]>> users,
+        Func<string?, string?, ClaimsPrincipal?> authenticate)
     {
         ArgumentNullException.ThrowIfNull(app);
 
@@ -24,7 +34,7 @@ internal static class LoginEndpoints
             // response, which is what makes the hidden field below verifiable on the POST.
             AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(context);
             context.Response.ContentType = "text/html; charset=utf-8";
-            return context.Response.WriteAsync(LoginPage(returnUrl, error, tokens));
+            return context.Response.WriteAsync(LoginPage(sample, data, users, returnUrl, error, tokens));
         }).AllowAnonymous();
 
         app.MapPost("/login", async (HttpContext context, IAntiforgery antiforgery) =>
@@ -39,7 +49,7 @@ internal static class LoginEndpoints
             string? password = form["password"];
             string? returnUrl = form["returnUrl"];
 
-            ClaimsPrincipal? principal = DevUsers.Authenticate(userName, password);
+            ClaimsPrincipal? principal = authenticate(userName, password);
             if (principal is null)
             {
                 context.Response.Redirect($"/login?error=1&returnUrl={WebUtility.UrlEncode(SafeReturnUrl(returnUrl))}");
@@ -111,12 +121,18 @@ internal static class LoginEndpoints
         return returnUrl.Length > 1 && (returnUrl[1] == '/' || returnUrl[1] == '\\') ? "/" : returnUrl;
     }
 
-    private static string LoginPage(string? returnUrl, string? error, AntiforgeryTokenSet tokens)
+    private static string LoginPage(
+        string sample,
+        string data,
+        IEnumerable<KeyValuePair<string, string[]>> users,
+        string? returnUrl,
+        string? error,
+        AntiforgeryTokenSet tokens)
     {
-        StringBuilder users = new();
-        foreach ((string name, string[] scopes) in DevUsers.All)
+        StringBuilder hints = new();
+        foreach ((string name, string[] scopes) in users)
         {
-            users.Append("<li><code>").Append(WebUtility.HtmlEncode(name)).Append(" / ").Append(WebUtility.HtmlEncode(name))
+            hints.Append("<li><code>").Append(WebUtility.HtmlEncode(name)).Append(" / ").Append(WebUtility.HtmlEncode(name))
                 .Append("</code> &mdash; ").Append(WebUtility.HtmlEncode(string.Join(", ", scopes))).Append("</li>");
         }
 
@@ -130,7 +146,7 @@ internal static class LoginEndpoints
             <head>
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width, initial-scale=1" />
-              <title>Sign in - Data Studio Marten sample</title>
+              <title>Sign in - Data Studio {{sample}} sample</title>
               <link rel="icon" href="data:," />
               <style>
                 body { font-family: system-ui, sans-serif; margin: 3rem auto; max-width: 34rem; line-height: 1.5; }
@@ -141,7 +157,7 @@ internal static class LoginEndpoints
               </style>
             </head>
             <body>
-              <h1>Data Studio Marten sample</h1>
+              <h1>Data Studio {{sample}} sample</h1>
               {{errorBanner}}
               <form method="post" action="/login">
                 <input type="hidden" name="{{AntiforgeryFieldName}}" value="{{WebUtility.HtmlEncode(tokens.RequestToken)}}" />
@@ -153,8 +169,8 @@ internal static class LoginEndpoints
                 <button type="submit">Sign in</button>
               </form>
               <h2>Demo users</h2>
-              <ul>{{users}}</ul>
-              <p>The password is the user name. This is a demo host with a throwaway database.</p>
+              <ul>{{hints}}</ul>
+              <p>The password is the user name. This is a demo host with {{data}}.</p>
             </body>
             </html>
             """;
