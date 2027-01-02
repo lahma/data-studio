@@ -31,41 +31,7 @@ internal static partial class KafkaEngineOptionsValidation
             problems.Add(KafkaEngineText.TenantIdInvalid(label, KafkaClusterKey.MaxTenantIdLength));
         }
 
-        if (!cluster.Connection.NamesBootstrapServers)
-        {
-            problems.Add(KafkaEngineText.NoBootstrapServers(label));
-        }
-
-        driver?.Validate(label, cluster.Connection, problems);
-
-        string? displayName = cluster.Builder.DisplayNameText;
-
-        if (displayName is not null && (displayName.Length is < 1 or > 100))
-        {
-            problems.Add(KafkaEngineText.DisplayNameLength(label));
-        }
-
-        string? environment = cluster.Builder.EnvironmentText;
-
-        if (environment is not null && (environment.Length is < 1 or > 40))
-        {
-            problems.Add(KafkaEngineText.EnvironmentLength(label));
-        }
-
-        if (cluster.Builder.ConsumerGroups.Count > MaxConsumerGroups)
-        {
-            problems.Add(KafkaEngineText.TooManyConsumerGroups(label, MaxConsumerGroups));
-        }
-
-        if (cluster.Builder.ConsumerGroups.Any(static x => string.IsNullOrWhiteSpace(x) || x.Length > 255))
-        {
-            problems.Add(KafkaEngineText.ConsumerGroupIdLength(label));
-        }
-
-        foreach (KeyValuePair<string, KafkaTopicBuilder> topic in cluster.Builder.Topics)
-        {
-            ValidateTopic(problems, label + ": topic", topic.Key, topic.Value);
-        }
+        ValidateCluster(problems, driver, label, cluster.Connection, cluster.Builder);
 
         return problems;
     }

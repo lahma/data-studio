@@ -42,6 +42,7 @@
   <ItemGroup>
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/ModuleVersionGuardContract.cs" Link="Support/Linked/ModuleVersionGuardContract.cs" />
     <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />

@@ -14,7 +14,7 @@ namespace DataStudio.Kafka.Tests.Conventions;
 
 /// <summary>
 /// Hard rule 5 for the Kafka module's events (9600 to 9611, 9605 to 9609 among them): a value a visitor could shape - the address's cluster, a topic, a user's name, a predicate -
-/// reaches the log only through <see cref="KafkaLogValue" /> (held equal to the diagnostics engine's <c>StudioLogValue</c> by the live project's parity test). Held three ways: every wrapper writes hostile values escaped and bounded, every
+/// reaches the log only through <see cref="KafkaLogValue" />. Held three ways: every wrapper writes hostile values escaped and bounded, every
 /// <c>[LoggerMessage]</c> method is private to <c>KafkaLog</c>, and none is called from anywhere else in the Kafka module.
 /// </summary>
 public partial class KafkaRefusalLogValuesTests

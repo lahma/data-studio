@@ -76,7 +76,7 @@ internal sealed class PostgresHealthEngine : IHealthEngine
             return null;
         }
 
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
 
         if (postgres is not null)
         {

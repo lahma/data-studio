@@ -333,15 +333,9 @@ internal sealed class ReplicationFactsReader : IReplicationFactsReader
             return notFound.Message;
         }
 
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
 
-        string? expected = postgres?.SqlState switch
-        {
-            PostgresErrorCodes.InsufficientPrivilege => "The role the studio reads as may not read this (SQLSTATE 42501).",
-            PostgresErrorCodes.QueryCanceled => "The read ran out of its statement_timeout; it is tried again at the next interval.",
-            PostgresErrorCodes.LockNotAvailable => "The read waited too long for a lock; it is tried again at the next interval.",
-            _ => PostgresFailure.IsTimeout(exception) ? "The read timed out; it is tried again at the next interval." : null,
-        };
+        string? expected = PostgresFailure.ExpectedReason(exception);
 
         if (expected is not null)
         {
@@ -357,9 +351,7 @@ internal sealed class ReplicationFactsReader : IReplicationFactsReader
 
         logger.ReplicationReadFailed(level, exception, section, context.StoreKey, context.DatabaseId, postgres?.SqlState);
 
-        return PostgresFailure.IsConnectionFailure(exception)
-            ? PostgresFailure.CouldNotConnect(exception)
-            : "This could not be read" + (postgres is null ? " (" + exception.GetType().Name + ")." : " (SQLSTATE " + postgres.SqlState + ").");
+        return PostgresFailure.CouldNotRead(exception, "This");
     }
 }
 

@@ -214,7 +214,7 @@ internal static class ColumnValueRowsQueries
         return new HealthQuery(
             PartitionRowsSql,
             [
-                .. TableParameters(tables),
+                .. HealthTableQueries.TargetParameters(tables),
                 new NpgsqlParameter("column", NpgsqlDbType.Text) { Value = column },
                 new NpgsqlParameter("bounds", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = bounds.ToArray() },
             ]);
@@ -233,7 +233,7 @@ internal static class ColumnValueRowsQueries
         return new HealthQuery(
             StatisticsRowsSql,
             [
-                .. TableParameters(tables),
+                .. HealthTableQueries.TargetParameters(tables),
                 new NpgsqlParameter("column", NpgsqlDbType.Text) { Value = column },
                 new NpgsqlParameter("values", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = values.ToArray() },
             ]);
@@ -294,23 +294,5 @@ internal static class ColumnValueRowsQueries
             reader.GetInt32(4),
             reader.GetInt32(5),
             reader.GetBoolean(6));
-    }
-
-    private static NpgsqlParameter[] TableParameters(IReadOnlyList<HealthTableTarget> tables)
-    {
-        string[] schemas = new string[tables.Count];
-        string[] names = new string[tables.Count];
-
-        for (int i = 0; i < tables.Count; i++)
-        {
-            schemas[i] = tables[i].Schema;
-            names[i] = tables[i].Table;
-        }
-
-        return
-        [
-            new NpgsqlParameter("schemas", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = schemas },
-            new NpgsqlParameter("tables", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = names },
-        ];
     }
 }

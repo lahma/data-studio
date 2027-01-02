@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 
+using DataStudio.Internal;
 using DataStudio.Kafka.Core.Clusters;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -123,8 +124,8 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             // Before any member of a KafkaTransport whose type changed in Wolverine 7 is touched (#103): a Wolverine this build cannot read is one note, never an exception.
             KafkaSourceNote? refusal = ShapeRefusal(
                 TransportType,
-                KafkaWolverineVersionGuard.ReleaseVersion(KafkaWolverineVersionGuard.InformationalVersion(typeof(WolverineOptions).Assembly)),
-                KafkaWolverineVersionGuard.ReleaseVersion(KafkaWolverineVersionGuard.InformationalVersion(typeof(WolverineClusterSource).Assembly)));
+                PackageBuild.ReleaseVersion(typeof(WolverineOptions).Assembly),
+                PackageBuild.ReleaseVersion(typeof(WolverineClusterSource).Assembly));
 
             if (refusal is not null)
             {

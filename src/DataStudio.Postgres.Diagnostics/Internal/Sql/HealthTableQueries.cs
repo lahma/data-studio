@@ -2224,7 +2224,9 @@ internal static class HealthTableQueries
             reader.IsDBNull(3) ? null : reader.GetDouble(3));
     }
 
-    private static NpgsqlParameter[] TargetParameters(IReadOnlyList<HealthTableTarget> tables)
+    /// <summary>The listed tables as the two arrays a statement unnests: <c>@schemas</c> and <c>@tables</c>.</summary>
+    /// <param name="tables">The tables.</param>
+    internal static NpgsqlParameter[] TargetParameters(IReadOnlyList<HealthTableTarget> tables)
     {
         ArgumentNullException.ThrowIfNull(tables);
 

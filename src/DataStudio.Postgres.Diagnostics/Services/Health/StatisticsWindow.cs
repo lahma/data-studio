@@ -638,7 +638,7 @@ internal sealed record StatisticsWindow
 
         if (logger is not null && logger.IsEnabled(LogLevel.Debug))
         {
-            string? sqlState = (exception as PostgresException ?? exception.InnerException as PostgresException)?.SqlState;
+            string? sqlState = PostgresFailure.ServerError(exception)?.SqlState;
             logger.LogDebug(
                 exception,
                 "Data Studio read no timeline and no system identifier for database {DatabaseId} ({SqlState}): the statistics window goes on without them",
@@ -664,7 +664,7 @@ internal sealed record StatisticsWindow
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
 
         return "the statistics window could not be read"
             + (postgres is not null ? " (SQLSTATE " + postgres.SqlState + ")" : " (" + exception.GetType().Name + ")");

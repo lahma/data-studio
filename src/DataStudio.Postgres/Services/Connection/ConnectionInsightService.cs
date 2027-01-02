@@ -260,7 +260,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+            PostgresException? postgres = PostgresFailure.ServerError(exception);
 
             if (logger.IsEnabled(LogLevel.Debug))
             {
@@ -338,7 +338,7 @@ internal sealed class ConnectionInsightService : IConnectionInsightService
 
     /// <summary>An exception as the page may say it: its SQLSTATE, or its type - never its message, which can name what a gate withholds.</summary>
     internal static string Describe(Exception exception) =>
-        (exception as PostgresException ?? exception.InnerException as PostgresException) is { } postgres
+        PostgresFailure.ServerError(exception) is { } postgres
             ? "SQLSTATE " + postgres.SqlState
             : exception.GetType().Name;
 }

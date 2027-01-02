@@ -383,7 +383,7 @@ internal sealed class ReplicationService : IReplicationService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+            PostgresException? postgres = PostgresFailure.ServerError(exception);
 
             if (postgres?.SqlState == PostgresErrorCodes.InsufficientPrivilege)
             {
@@ -634,12 +634,9 @@ internal sealed class ReplicationService : IReplicationService
     {
         string storeKey = resolved.Source.Key;
         string databaseId = resolved.Target.Identity;
-        PostgresException? postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+        PostgresException? postgres = PostgresFailure.ServerError(exception);
 
-        bool expected = postgres?.SqlState is PostgresErrorCodes.InsufficientPrivilege or PostgresErrorCodes.QueryCanceled or PostgresErrorCodes.LockNotAvailable
-            || PostgresFailure.IsTimeout(exception);
-
-        if (expected)
+        if (PostgresFailure.IsExpected(exception))
         {
             if (logger.IsEnabled(LogLevel.Debug))
             {
@@ -653,8 +650,6 @@ internal sealed class ReplicationService : IReplicationService
             logger.ReplicationReadFailed(level, exception, "server", storeKey, databaseId, postgres?.SqlState);
         }
 
-        return PostgresFailure.IsConnectionFailure(exception)
-            ? PostgresFailure.CouldNotConnect(exception)
-            : "The server's version and platform could not be read" + (postgres is null ? " (" + exception.GetType().Name + ")." : " (SQLSTATE " + postgres.SqlState + ").");
+        return PostgresFailure.CouldNotRead(exception, "The server's version and platform");
     }
 }

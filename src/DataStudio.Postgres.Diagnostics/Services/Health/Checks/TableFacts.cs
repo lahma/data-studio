@@ -518,7 +518,7 @@ internal static class HealthTables
         {
             return await read(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when ((exception as PostgresException ?? exception.InnerException as PostgresException)?.SqlState
+        catch (Exception exception) when (PostgresFailure.ServerError(exception)?.SqlState
                                            == PostgresErrorCodes.LockNotAvailable)
         {
             // Taken between the snapshot and a deparse: the second attempt's snapshot sees it, and leaves that table out.

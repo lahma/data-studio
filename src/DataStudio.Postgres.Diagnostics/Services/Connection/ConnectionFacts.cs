@@ -419,12 +419,10 @@ internal sealed record ConnectionFacts
             // database in good order.
             return (
                 null,
-                "the connection read failed (" + (PostgresOf(exception) is { } postgres ? "SQLSTATE " + postgres.SqlState : exception.GetType().Name) + ")",
+                "the connection read failed (" + (PostgresFailure.ServerError(exception) is { } postgres ? "SQLSTATE " + postgres.SqlState : exception.GetType().Name) + ")",
                 ServerDidNotAnswer(exception) ? ExceptionDispatchInfo.Capture(exception) : null);
         }
     }
-
-    private static PostgresException? PostgresOf(Exception exception) => exception as PostgresException ?? exception.InnerException as PostgresException;
 
     /// <summary>
     /// Whether the server never answered the read: anything but a Postgres error to a statement. A login the server refused
@@ -436,7 +434,7 @@ internal sealed record ConnectionFacts
     internal static bool ServerDidNotAnswer(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        return PostgresOf(exception) is null || PostgresFailure.IsConnectionFailure(exception);
+        return PostgresFailure.ServerError(exception) is null || PostgresFailure.IsConnectionFailure(exception);
     }
 
     private static async Task<PostgresPlatform> ReadPlatformAsync(HealthCheckContext context)

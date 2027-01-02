@@ -1,7 +1,5 @@
 using Npgsql;
 
-using NpgsqlTypes;
-
 namespace DataStudio.Postgres.Internal.Sql;
 
 /// <summary>One foreign key of a judged table, as <see cref="IndexLintQueries.ForeignKeysSql" /> read it - never a partition's clone.</summary>
@@ -394,17 +392,17 @@ internal static class IndexLintQueries
         [ForeignKeysSql, CountersAgeText(lastScanColumns: false), CountersAgeText(lastScanColumns: true), IntegerKeysSql];
 
     /// <summary>The foreign keys of the listed tables (<see cref="ForeignKeysSql" />).</summary>
-    public static HealthQuery ForeignKeys(IReadOnlyList<HealthTableTarget> tables) => new(ForeignKeysSql, TargetParameters(tables));
+    public static HealthQuery ForeignKeys(IReadOnlyList<HealthTableTarget> tables) => new(ForeignKeysSql, HealthTableQueries.TargetParameters(tables));
 
     /// <summary>
     /// The oldest moment this database's statistics record (<see cref="CountersAgeSql" />): with <paramref name="lastScanColumns" />
     /// (PostgreSQL 16+), the last sequential and index scans too.
     /// </summary>
     public static HealthQuery CountersAge(IReadOnlyList<HealthTableTarget> tables, bool lastScanColumns) =>
-        new(CountersAgeText(lastScanColumns), TargetParameters(tables));
+        new(CountersAgeText(lastScanColumns), HealthTableQueries.TargetParameters(tables));
 
     /// <summary>The integer keys a sequence feeds (<see cref="IntegerKeysSql" />).</summary>
-    public static HealthQuery IntegerKeys(IReadOnlyList<HealthTableTarget> tables) => new(IntegerKeysSql, TargetParameters(tables));
+    public static HealthQuery IntegerKeys(IReadOnlyList<HealthTableTarget> tables) => new(IntegerKeysSql, HealthTableQueries.TargetParameters(tables));
 
     /// <summary>Maps one row of <see cref="ForeignKeysSql" />.</summary>
     public static HealthForeignKeyRow ReadForeignKey(NpgsqlDataReader reader)
@@ -467,24 +465,4 @@ internal static class IndexLintQueries
         CountersAgeSql
             .Replace("/*scans*/", lastScanColumns ? CountersAgeScans : string.Empty, StringComparison.Ordinal)
             .Replace("/*indexes*/", lastScanColumns ? CountersAgeIndexes : string.Empty, StringComparison.Ordinal);
-
-    private static NpgsqlParameter[] TargetParameters(IReadOnlyList<HealthTableTarget> tables)
-    {
-        ArgumentNullException.ThrowIfNull(tables);
-
-        string[] schemas = new string[tables.Count];
-        string[] names = new string[tables.Count];
-
-        for (int i = 0; i < tables.Count; i++)
-        {
-            schemas[i] = tables[i].Schema;
-            names[i] = tables[i].Table;
-        }
-
-        return
-        [
-            new NpgsqlParameter("schemas", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = schemas },
-            new NpgsqlParameter("tables", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = names },
-        ];
-    }
 }

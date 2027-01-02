@@ -443,7 +443,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         ArgumentNullException.ThrowIfNull(exception);
 
         return exception is HealthCheckUnavailableException
-            || ((exception as PostgresException ?? exception.InnerException as PostgresException) is { } postgres
+            || (PostgresFailure.ServerError(exception) is { } postgres
                 && HealthTables.IsEvidenceRefused(postgres));
     }
 

@@ -175,8 +175,9 @@ src/DataStudio.Marten/Internal/               the duplicated-field enumeration, 
 src/DataStudio.Marten/Services/               store registry, scope resolver, tenant discovery, the source provider,
                                          descriptor, settings and links, and the bridges onto the shared seams
 src/Shared/                              Source compiled into more than one package, linked by each project that takes it, and no project of its own: the
-                                         startup version check of the database modules and the Postgres engine (ModuleVersionGuard.cs) and the [Embedded]
-                                         attribute that keeps each package's copy its own
+                                         comparison every startup version guard makes (PackageBuild.cs), the loop over the packages a module is built on
+                                         (ModuleVersionGuard.cs), how a logged value is escaped (LogEscape.cs) and the [Embedded] attribute that keeps
+                                         each package's copy its own
 samples/                                 Demo hosts and their demo data; never packed
 samples/DataStudio.Sample.Marten/             The sample ASP.NET Core host (D18) - README snippet regions
 samples/DataStudio.Sample.Marten.Domain/       The demo domain, shared with the integration tests; deliberately

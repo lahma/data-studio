@@ -86,4 +86,11 @@
                           NuspecWouldSay="WolverineFx [$(DataStudioWolverineVersion), 8.0.0)" />
   </ItemGroup>
 
+  <!-- Shared sources (src/Shared/): how StudioLogValue escapes, and the startup guard's comparison, which must run before any type of the shell is named. -->
+  <ItemGroup>
+    <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
+    <Compile Include="../Shared/LogEscape.cs" Link="Internal/LogEscape.cs" />
+    <Compile Include="../Shared/PackageBuild.cs" Link="Internal/PackageBuild.cs" />
+  </ItemGroup>
+
 </Project>

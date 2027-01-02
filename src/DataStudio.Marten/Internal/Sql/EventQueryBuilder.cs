@@ -318,10 +318,8 @@ internal static class EventQueryBuilder
         }
     }
 
-    /// <summary>The stream list, newest activity first.</summary>
-    public static NpgsqlCommand BuildStreams(EventTableInfo table, StreamListQuery query)
+    private static void CheckOffset(StreamListQuery query)
     {
-        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(query);
 
         if (query.Offset is < 0 or > DocumentQueryBuilder.MaxOffset)
@@ -330,6 +328,22 @@ internal static class EventQueryBuilder
                 $"An offset must be between 0 and {DocumentQueryBuilder.MaxOffset.ToString(CultureInfo.InvariantCulture)}.",
                 nameof(query));
         }
+    }
+
+    /// <summary>The columns of <c>mt_streams</c> a stream list reads, those this table has, and the table.</summary>
+    private static void AppendStreamSelect(StringBuilder sql, EventTableInfo table)
+    {
+        sql.Append("select ")
+            .AppendJoin(",\n       ", StreamColumns.Where(table.HasStreamColumn).Select(static column => Column(StreamAlias, column)))
+            .Append('\n');
+        sql.Append("from ").Append(table.QualifiedStreams).Append(AsStreamAlias).Append('\n');
+    }
+
+    /// <summary>The stream list, newest activity first.</summary>
+    public static NpgsqlCommand BuildStreams(EventTableInfo table, StreamListQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        CheckOffset(query);
 
         var command = new NpgsqlCommand();
 
@@ -337,23 +351,8 @@ internal static class EventQueryBuilder
         {
             var parameters = new ParameterBuilder(command);
             var sql = new StringBuilder();
-            var first = true;
 
-            sql.Append("select ");
-
-            foreach (var column in StreamColumns)
-            {
-                if (!table.HasStreamColumn(column))
-                {
-                    continue;
-                }
-
-                sql.Append(first ? string.Empty : ",\n       ").Append(Column(StreamAlias, column));
-                first = false;
-            }
-
-            sql.Append('\n');
-            sql.Append("from ").Append(table.QualifiedStreams).Append(AsStreamAlias).Append('\n');
+            AppendStreamSelect(sql, table);
 
             AppendStreamFilters(sql, parameters, table, query);
 
@@ -526,23 +525,8 @@ internal static class EventQueryBuilder
         {
             var parameters = new ParameterBuilder(command);
             var sql = new StringBuilder();
-            var first = true;
 
-            sql.Append("select ");
-
-            foreach (var column in StreamColumns)
-            {
-                if (!table.HasStreamColumn(column))
-                {
-                    continue;
-                }
-
-                sql.Append(first ? string.Empty : ",\n       ").Append(Column(StreamAlias, column));
-                first = false;
-            }
-
-            sql.Append('\n');
-            sql.Append("from ").Append(table.QualifiedStreams).Append(AsStreamAlias).Append('\n');
+            AppendStreamSelect(sql, table);
 
             if (table.HasStreamColumn("tenant_id"))
             {
@@ -602,14 +586,7 @@ internal static class EventQueryBuilder
     public static NpgsqlCommand BuildStreamsByRecentActivity(EventTableInfo table, StreamListQuery query)
     {
         ArgumentNullException.ThrowIfNull(table);
-        ArgumentNullException.ThrowIfNull(query);
-
-        if (query.Offset is < 0 or > DocumentQueryBuilder.MaxOffset)
-        {
-            throw new ArgumentException(
-                $"An offset must be between 0 and {DocumentQueryBuilder.MaxOffset.ToString(CultureInfo.InvariantCulture)}.",
-                nameof(query));
-        }
+        CheckOffset(query);
 
         var command = new NpgsqlCommand();
 
@@ -617,23 +594,8 @@ internal static class EventQueryBuilder
         {
             var parameters = new ParameterBuilder(command);
             var sql = new StringBuilder();
-            var first = true;
 
-            sql.Append("select ");
-
-            foreach (var column in StreamColumns)
-            {
-                if (!table.HasStreamColumn(column))
-                {
-                    continue;
-                }
-
-                sql.Append(first ? string.Empty : ",\n       ").Append(Column(StreamAlias, column));
-                first = false;
-            }
-
-            sql.Append('\n');
-            sql.Append("from ").Append(table.QualifiedStreams).Append(AsStreamAlias).Append('\n');
+            AppendStreamSelect(sql, table);
             sql.Append("join (select ").Append(Column(Alias, "stream_id")).Append(" as stream_id, max(")
                 .Append(Column(Alias, "seq_id")).Append(") as last_seq\n")
                 .Append("      from ").Append(table.QualifiedEvents).Append(AsAlias).Append('\n')

@@ -129,14 +129,14 @@ packages are one program in many files, as the nuspec says (*Build*): the Marten
 `DataStudio.Database [x.y.z]` and `DataStudio [x.y.z]`, the kit with `DataStudio [x.y.z]` and `DataStudio.Database.Core [x.y.z]`, the engine with `DataStudio.Database.Core [x.y.z]`, the Kafka module with
 `DataStudio [x.y.z]` and `DataStudio.Kafka.Core [x.y.z]`, Kafka.Confluent and Kafka.Wolverine each with
 `DataStudio.Kafka.Core [x.y.z]`. Each pin is a
-`DataStudioExactPin` item of the project (`src/Directory.Build.targets`). The version guards: each database module and the Postgres engine lists what it is built on, with the package that
-brings each, and hands the list to one check (`src/Shared/ModuleVersionGuard.cs`), which is compiled into each of them, loads every assembly by name and compares informational versions.
-It names the base class library alone, so it runs when the kit or the core is missing, older or newer. `AddMarten()` first runs `PostgresVersionGuard`, over the Postgres module, the
+`DataStudioExactPin` item of the project (`src/Directory.Build.targets`). The version guards: every package that checks another one does it with one comparison of informational versions
+(`src/Shared/PackageBuild.cs`), compiled into each of them. It names the base class library alone, so it runs when the package it checks is missing, older or newer. The database modules,
+the Postgres engine and the Kafka module list what they are built on, with the package that brings each, and hand the list to a loop over it (`src/Shared/ModuleVersionGuard.cs`). `AddMarten()` first runs `PostgresVersionGuard`, over the Postgres module, the
 engine, the shell, the core, the kit and the store kit; `AddPostgres()` runs `PostgresDiagnosticsVersionGuard`, over the engine, the shell, the core and the kit; `AddSqlite()`
 runs `SqliteVersionGuard` and `AddFirebird()` `FirebirdVersionGuard`, over the shell, the core and the kit; `AddFisher()` runs `FisherVersionGuard`, over the SQLite module, the shell, the core, the kit and the store kit; every public entry point of the engine runs
-`DatabaseCoreVersionGuard` first, which checks the core. The Kafka packages' guards are their own: the Kafka module's `KafkaCoreVersionGuard` checks the shell and the engine, and
-Kafka.Confluent's `KafkaConfluentVersionGuard` and Kafka.Wolverine's `KafkaWolverineVersionGuard` the engine. The public method that runs a guard names no type of what it
-guards (the rest is in a `NoInlining` method), and the guard tests (for the shared check one contract, `ModuleVersionGuardContract`) scan its IL to
+`DatabaseCoreVersionGuard` first, which checks the core. `AddKafka()` runs `KafkaCoreVersionGuard`, over the shell and the engine. The two Kafka drivers and the adapter (`KafkaConfluentVersionGuard`,
+`KafkaDekafVersionGuard`, `KafkaWolverineVersionGuard`) check the Kafka engine alone and the Wolverine module (`WolverineVersionGuard`) the shell, each with sentences of its own words type. The public method that runs a guard names no type of what it
+guards (the rest is in a `NoInlining` method), and the guard tests (one contract, `ModuleVersionGuardContract`, derived for each package) scan its IL to
 keep it so, so that a newer assembly whose members moved, or another build of the same version, gets the guard's message and not
 a `MissingMethodException`. A guard cannot explain a *missing or older* assembly that a public signature names: `AddPostgres`'s parameter type
 `Action<PostgresOptions>` derives from the engine's `PostgresDiagnosticsOptions`, and both `Add…` calls extend the shell's

@@ -57,4 +57,10 @@
     <DataStudioExactPin Include="DataStudio.Kafka.Core" />
   </ItemGroup>
 
+  <!-- The startup guard's shared source (src/Shared/): compiled into this adapter, since it must run before any internal type of the engine is named. -->
+  <ItemGroup>
+    <Compile Include="../Shared/EmbeddedAttribute.cs" Link="Internal/EmbeddedAttribute.cs" />
+    <Compile Include="../Shared/PackageBuild.cs" Link="Internal/PackageBuild.cs" />
+  </ItemGroup>
+
 </Project>
