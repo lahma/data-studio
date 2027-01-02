@@ -107,7 +107,8 @@ nothing. `StylesheetTests` (plus its `.Shell` part) pins the ones that were meas
 stylesheet test reads it out of `studio.css` by its header. 0.6.0 appended `M1`, `X3`, `M3` (tested in
 `DeadLetterGroupsTests`), `M2`, `X1`, `X2`, `M47` and `UI-0.6` (tested in
 `StylesheetTests.UiSweep`), in that order. 0.6.1 appended `UI-0.6.1`, tested there too. 0.8.0 appended `0.8-B` and `UI-0.8`; 0.9.0 appended `0.9-A` (the plan analyzer, tested in `PlanAnalyzerStylesheetTests`). `UI-0.6` holds the file's one rule for a bare link, `:where(.ms-studio a)`:
-no specificity, so any rule that names a link wins over it. Earlier releases' sections: decision-notes.md, D26.
+no specificity, so any rule that names a link wins over it. The comments cost a visitor nothing: a Release build strips them
+(`DataStudioStripStylesheetComments` in `DataStudio.csproj`), which takes the file from 90 KB to 36 KB in Brotli, and `Pack` refuses a package that still has one. Earlier releases' sections: decision-notes.md, D26.
 0.10.0 appended `0.10-Q35` (accepted checks) `0.10-A` (the plan facts panel, tested in `PlanFactsStylesheetTests`) and `0.10-B` (Compare and the settings what-if,
 tested in `PlanCompareStylesheetTests`) and `UI-0.10` (the sweep's wrap for a node's values, tested in
 `PlanUiSweepStylesheetTests`), in that order.

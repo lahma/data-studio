@@ -67,4 +67,29 @@
     <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
   </ItemGroup>
 
+  <!-- The stylesheet without its comments, in Release alone: they are for the people who work on it, and more than half of what a browser would
+       download. It takes the source's place before the SDK names, hashes and packs the web assets; a Debug build serves the file as it is, so that an
+       edit shows on a reload. -->
+  <Target Name="DataStudioStripStylesheetComments" BeforeTargets="ResolveProjectStaticWebAssets" Condition="'$(Configuration)' == 'Release' and '$(NoBuild)' != 'true'">
+    <PropertyGroup>
+      <_StudioStylesheetRoot>$([MSBuild]::NormalizeDirectory($(MSBuildProjectDirectory), $(IntermediateOutputPath), 'stylesheet'))</_StudioStylesheetRoot>
+      <_StudioStylesheet>$([MSBuild]::NormalizePath($(_StudioStylesheetRoot), 'css/studio.css'))</_StudioStylesheet>
+      <_StudioStylesheetText>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/wwwroot/css/studio.css')), `/\*[\s\S]*?\*/`, ``))</_StudioStylesheetText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_StudioStylesheet)" Lines="$([MSBuild]::Escape($(_StudioStylesheetText)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Content Remove="wwwroot\css\studio.css" />
+      <Content Include="$(_StudioStylesheet)" Link="wwwroot/css/studio.css" />
+      <FileWrites Include="$(_StudioStylesheet)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The SDK gives every asset the project's wwwroot as its root, and an application that references the project serves the file it finds under that
+       root: the source, with the length of the stripped one. -->
+  <Target Name="DataStudioRootStrippedStylesheet" AfterTargets="ResolveProjectStaticWebAssets" Condition="'$(_StudioStylesheet)' != ''">
+    <ItemGroup>
+      <StaticWebAsset Condition="'%(Identity)' == '$(_StudioStylesheet)'" ContentRoot="$(_StudioStylesheetRoot)" />
+    </ItemGroup>
+  </Target>
+
 </Project>
