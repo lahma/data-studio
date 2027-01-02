@@ -33,7 +33,7 @@ public class ConnectionSweepNoDdlLiveTests(PostgresFixture postgres)
     public async Task A_sweep_of_the_connection_checks_creates_nothing_and_holds_no_lock_beyond_a_catalog_read()
     {
         string database = await ConnectionsLiveHost.CreateDatabaseAsync(postgres.ConnectionString, "health_connections_noddl");
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
 
         await using ConnectionsLiveHost host = await ConnectionsLiveHost.CreateAsync(
             database,

@@ -11,7 +11,7 @@
       Baseline;BunitConventionTests;CapturingLoggerProvider;ComposedRailAssertions;EveryoneIsAdmitted;LogEventScan;ManualTimeProvider;
       ModuleVersionGuardContract;OffTheDispatcher;RecordingNavigationManager;RepositoryRoot;ShellGolden;SourceScanner;SuiteCultureTests;
       SuiteCultureTests.TestServer;TestAuthenticationHandler;TestAuthenticationStateProvider;TestFileProvider;TestPersistentComponentStateStore;
-      WordsSnapshot
+      WordsSnapshot;TestBounds
     </SharedTestFiles>
   </PropertyGroup>
 

@@ -88,7 +88,7 @@ public class EventHealthSweepLiveTests(PostgresFixture postgres)
 
     private async Task<(EventHealthHost Host, StatementLog Probe)> HostAsync(string schema, Type[] checks, Action<StoreOptions>? store = null)
     {
-        StatementLog probe = new(new HealthSweepProbe(postgres));
+        StatementLog probe = new(new HealthSweepProbe(postgres.OpenAsync));
 
         EventHealthHost host = await EventHealthHost.CreateAsync(
             postgres,
@@ -139,7 +139,7 @@ public class EventHealthSweepLiveTests(PostgresFixture postgres)
         (EventHealthHost host, StatementLog probe) = await HostAsync("health_events_noddl");
         await using EventHealthHost _ = host;
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, host.Schema, host.EventSchema);
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, host.Schema, host.EventSchema);
 
         HealthReport regular = await host.ReportAsync();
         HealthReport deeper = await host.DeeperReportAsync();
@@ -153,7 +153,7 @@ public class EventHealthSweepLiveTests(PostgresFixture postgres)
             "an event check reads the event store's own tables and takes only the lock a read takes on them");
         probe.Locks.BeyondCatalogReads.Select(static x => x.Relation).Should().Contain("mt_events", "the profile read the window");
 
-        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres, host.Schema, host.EventSchema);
+        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, host.Schema, host.EventSchema);
         after.Should().BeEquivalentTo(before, "a sweep never runs DDL");
     }
 }

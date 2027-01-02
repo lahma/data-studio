@@ -32,7 +32,7 @@ public class HealthSweepNoDdlLiveTests(PostgresFixture postgres)
     public async Task A_sweep_creates_nothing_and_holds_no_lock_beyond_a_catalog_read()
     {
         const string schema = "health_noddl";
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
 
         await using HealthLiveHost host = await HealthLiveHost.CreateAsync(
             postgres,
@@ -47,7 +47,7 @@ public class HealthSweepNoDdlLiveTests(PostgresFixture postgres)
                 .AddSingleton<IHealthStatementObserver>(probe)
                 .AddSingleton(Registry(typeof(ReadsTheCatalogCheck))));
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events");
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events");
         before.Should().BeEquivalentTo(["schema:" + schema, "schema:" + schema + "_events"], "the test created two empty schemas and nothing else");
 
         // Every tier: the regular sweep, "Run deeper checks", and the statement checks the activity gate opens -
@@ -62,7 +62,7 @@ public class HealthSweepNoDdlLiveTests(PostgresFixture postgres)
         probe.Locks.Should().Contain(static x => x.IsCatalogRead, "reading pg_class takes catalog AccessShareLocks, and the probe sees them");
         probe.BeyondCatalogReads.Should().BeEmpty("a health statement reads the catalog and locks nothing it lists");
 
-        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events");
+        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events");
         after.Should().BeEquivalentTo(before, "a sweep must never run DDL - not even Marten's HiLo bookkeeping");
     }
 
@@ -71,7 +71,7 @@ public class HealthSweepNoDdlLiveTests(PostgresFixture postgres)
     public async Task The_probe_catches_a_check_that_reads_a_user_table()
     {
         const string schema = "health_noddl_target";
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
 
         await using HealthLiveHost host = await HealthLiveHost.CreateAsync(
             postgres,
@@ -119,7 +119,7 @@ public class HealthSweepNoDdlLiveTests(PostgresFixture postgres)
     {
         string schema = await postgres.CreateSchemaAsync("health_noddl_snapshot", Token);
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema);
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema);
 
         await using (NpgsqlConnection connection = await postgres.OpenAsync(Token))
         await using (NpgsqlCommand create = new($"create table {SqlIdentifier.Qualify(schema, "appeared")} (id int primary key)", connection))
@@ -127,7 +127,7 @@ public class HealthSweepNoDdlLiveTests(PostgresFixture postgres)
             await create.ExecuteNonQueryAsync(Token);
         }
 
-        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres, schema);
+        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema);
 
         after.Except(before).Should().Contain(["relation:" + schema + ".appeared:r", "constraint:" + schema + ".appeared_pkey"]);
     }

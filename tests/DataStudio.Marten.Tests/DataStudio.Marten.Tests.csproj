@@ -11,7 +11,7 @@
       FakeDatabaseObjectService;FakeHealthService;FakeRelationshipDataService;FakeTableRows;FakeTableRowService;HostHubOptionsScenarios;LogEventScan;
       MartenHealthEvaluationAt;MartenSettingsOf;ModuleVersionGuardContract;NpgsqlKeywords;NumberHeadings;OffTheDispatcher;RepositoryRoot;
       RowKeysScript;SecondModule;ShellGolden;SourceScanner;StoreRoutesForTests;SuiteCultureTests;SuiteCultureTests.TestServer;
-      TestAuthenticationHandler;TestAuthenticationStateProvider;TestFileProvider;TestPersistentComponentStateStore;WordsSnapshot
+      TestAuthenticationHandler;TestAuthenticationStateProvider;TestFileProvider;TestPersistentComponentStateStore;WordsSnapshot;TestBounds
     </SharedTestFiles>
   </PropertyGroup>
 

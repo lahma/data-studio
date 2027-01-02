@@ -567,7 +567,7 @@ public class TableHealthLiveTests(PostgresFixture postgres)
     {
         const string schema = "ps_health_quiet";
         ManualClock clock = new(Covering);
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
         await using StudioHost host = await HostAsync(schema, clock, probe);
 
         await ExecuteAsync(
@@ -584,7 +584,7 @@ public class TableHealthLiveTests(PostgresFixture postgres)
             "analyze ps_health_quiet.orders",
             "analyze ps_health_quiet.qrtz_triggers");
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema);
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema);
 
         HealthReport first = await ReportAsync(host);
         Quiet(first, schema);
@@ -615,7 +615,7 @@ public class TableHealthLiveTests(PostgresFixture postgres)
 
         probe.StatementsObserved.Should().BePositive();
         probe.BeyondCatalogReads.Should().BeEmpty("a sweep locks nothing it lists (D27)");
-        (await HealthSweepProbe.SnapshotAsync(postgres, schema)).Should().BeEquivalentTo(before, "a sweep writes nothing");
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema)).Should().BeEquivalentTo(before, "a sweep writes nothing");
         host.Logs.WarningsOrWorse.Should().BeEmpty("a healthy database is nothing to warn about");
     }
 

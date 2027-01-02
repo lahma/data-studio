@@ -10,7 +10,7 @@
     <IsTestProject>true</IsTestProject>
     <!-- Selects the conditional Npgsql PackageVersion row in Directory.Packages.props, as DataStudio.Postgres.csproj does. -->
     <DataStudioPostgresPinsNpgsql>true</DataStudioPostgresPinsNpgsql>
-    <SharedTestFiles>PostgresHealthEvaluationAt;RepositoryRoot;TestAuthenticationStateProvider;Visitors</SharedTestFiles>
+    <SharedTestFiles>PostgresHealthEvaluationAt;RepositoryRoot;TestAuthenticationStateProvider;Visitors;DockerAvailability;HealthLiveTestAttributes;HealthSweepProbe;PostgresFact</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,12 +1,13 @@
-namespace DataStudio.Marten.Integration.Tests.Health;
+namespace DataStudio;
 
 /// <summary>
 /// Marks a live test that produces the condition a health check looks for and asserts the check finds it.
 /// </summary>
 /// <remarks>
-/// Every check needs at least one of these and one <see cref="HealthQuietAttribute" />:
-/// <c>HealthLiveTestConventionTests</c> fails otherwise. An advisor whose checks were only ever unit-tested
-/// against facts somebody typed is an advisor that has never been shown to see the real thing.
+/// Every check a live suite proves needs at least one of these and one
+/// <see cref="HealthQuietAttribute" />: <c>HealthLiveTestConventionTests</c> fails otherwise, and says where each other
+/// check is proven. An advisor whose checks were only ever unit-tested against facts somebody typed is an advisor that
+/// has never been shown to see the real thing.
 /// </remarks>
 /// <param name="code">The check's code.</param>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
@@ -17,11 +18,11 @@ public sealed class HealthFiresAttribute(string code) : Attribute
 }
 
 /// <summary>
-/// Marks a live test on a healthy store - the sample domain's, configured the way the check recommends -
+/// Marks a live test on a healthy database or store - shaped and used the way the check recommends -
 /// that asserts the check says nothing.
 /// </summary>
 /// <remarks>
-/// The anti-cry-wolf half (plan §3.2): an advisor that fires on a healthy store is one people learn to ignore.
+/// The anti-cry-wolf half (plan §3.2): an advisor that fires on a healthy database is one people learn to ignore.
 /// </remarks>
 /// <param name="code">The check's code.</param>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]

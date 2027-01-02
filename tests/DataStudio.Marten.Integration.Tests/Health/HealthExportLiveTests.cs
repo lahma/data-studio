@@ -108,13 +108,13 @@ public class HealthExportLiveTests(PostgresFixture postgres)
                 options.Schema.For<NumberedHealthThing>();
             });
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events");
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events");
 
         HealthReportEntry entry = await ProbeAsync(host);
 
         entry.Data["databases"].Should().Be(1, entry.Description);
 
-        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events");
+        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events");
         after.Should().BeEquivalentTo(before, "a health probe must never run DDL - not even Marten's HiLo bookkeeping");
     }
 
@@ -164,7 +164,7 @@ public class HealthExportLiveTests(PostgresFixture postgres)
             _ = await tenancy.GetTenantAsync("tenant_a");
             ((ITenantedSource<string>) tenancy).AllActive().Should().ContainSingle("the premise: one tenant held");
 
-            IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, master);
+            IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, master);
             string seedBefore = await TenancyDatabases.RowVersionAsync(postgres, table, "seeded", Token);
 
             HealthReportEntry entry = await ProbeAsync(host);
@@ -172,7 +172,7 @@ public class HealthExportLiveTests(PostgresFixture postgres)
             entry.Data["databases"].Should().Be(1, entry.Description);
             ((ITenantedSource<string>) tenancy).AllActive().Should().ContainSingle(
                 "a probe that enumerated would have loaded tenant_b and the seed from the master table");
-            (await HealthSweepProbe.SnapshotAsync(postgres, master)).Should().BeEquivalentTo(before, "no apply of the lookup table");
+            (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, master)).Should().BeEquivalentTo(before, "no apply of the lookup table");
             (await TenancyDatabases.RowVersionAsync(postgres, table, "seeded", Token)).Should().Be(seedBefore, "no seed upsert");
 
             // Anti-vacuity: the enumeration the probe did not make loads both tenants and the seed, and upserts it.

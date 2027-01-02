@@ -209,7 +209,7 @@ public class IndexLintLiveTests(PostgresFixture postgres)
     public async Task Covered_keys_a_range_kept_ahead_and_young_keys_are_quiet_and_the_sweep_locks_and_writes_nothing()
     {
         const string schema = "ps_lint_quiet";
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
         await using StudioHost host = await HostAsync(schema, probe);
 
         await ExecuteAsync(
@@ -245,7 +245,7 @@ public class IndexLintLiveTests(PostgresFixture postgres)
         (await ScalarAsync("select pg_catalog.pg_relation_size('ps_lint_quiet.ledger_by_id_inc'::pg_catalog.regclass)"))
             .Should().BeGreaterThanOrEqualTo(BloatedIndexCheck.MinIndexBytes, "the dense index is one T25 judges");
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema);
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema);
 
         HealthReport report = await ReportAsync(host);
 
@@ -261,7 +261,7 @@ public class IndexLintLiveTests(PostgresFixture postgres)
 
         probe.StatementsObserved.Should().BePositive();
         probe.BeyondCatalogReads.Should().BeEmpty("a sweep locks nothing it lists (D27)");
-        (await HealthSweepProbe.SnapshotAsync(postgres, schema)).Should().BeEquivalentTo(before, "a sweep writes nothing");
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema)).Should().BeEquivalentTo(before, "a sweep writes nothing");
         host.Logs.WarningsOrWorse.Should().BeEmpty();
     }
 

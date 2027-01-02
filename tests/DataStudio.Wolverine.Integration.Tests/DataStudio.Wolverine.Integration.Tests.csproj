@@ -14,7 +14,7 @@
     <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == '' or $([MSBuild]::VersionLessThan('$(DataStudioMartenVersion)', '$(DataStudioWolverineMartenMinimum)'))">$(DataStudioWolverineMartenMinimum)</DataStudioMartenVersion>
     <!-- The linked Wolverine fast-suite support documents itself with crefs to types of that project. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
-    <SharedTestFiles>BunitConventionTests;CapturingLoggerProvider;EveryoneIsAdmitted;RepositoryRoot;TestAuthenticationStateProvider;TestFileProvider</SharedTestFiles>
+    <SharedTestFiles>BunitConventionTests;CapturingLoggerProvider;EveryoneIsAdmitted;RepositoryRoot;TestAuthenticationStateProvider;TestFileProvider;DockerAvailability</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>

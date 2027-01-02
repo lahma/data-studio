@@ -7,7 +7,7 @@
     <IsTestProject>true</IsTestProject>
     <!-- Selects the conditional FirebirdSql.Data.FirebirdClient PackageVersion row in Directory.Packages.props, as DataStudio.Firebird.csproj does. -->
     <DataStudioFirebirdPinsFirebird>true</DataStudioFirebirdPinsFirebird>
-    <SharedTestFiles>ManualTimeProvider;RepositoryRoot;TestAuthenticationStateProvider</SharedTestFiles>
+    <SharedTestFiles>ManualTimeProvider;RepositoryRoot;TestAuthenticationStateProvider;DockerAvailability</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>

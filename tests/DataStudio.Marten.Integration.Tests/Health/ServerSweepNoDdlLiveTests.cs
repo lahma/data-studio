@@ -28,7 +28,7 @@ public class ServerSweepNoDdlLiveTests(PostgresFixture postgres)
     public async Task A_sweep_of_the_server_and_replication_checks_creates_nothing_and_holds_no_lock_beyond_a_catalog_read()
     {
         const string Schema = "health_server_noddl";
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
 
         await using HealthLiveHost host = await HealthLiveHost.CreateAsync(
             postgres,
@@ -42,7 +42,7 @@ public class ServerSweepNoDdlLiveTests(PostgresFixture postgres)
                 .AddSingleton<IHealthStatementObserver>(probe)
                 .AddSingleton(HealthCheckRegistry.ForTypes(ServerChecks)));
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, Schema, Schema + "_events");
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, Schema, Schema + "_events");
 
         HealthReport report = await host.ReportAsync();
 
@@ -54,6 +54,6 @@ public class ServerSweepNoDdlLiveTests(PostgresFixture postgres)
         probe.BeyondCatalogReads.Should().BeEmpty(
             "reading pg_replication_slots, pg_settings, pg_stat_database, pg_roles and pg_proc locks nothing it lists, and pg_backend_pid() nothing at all");
 
-        (await HealthSweepProbe.SnapshotAsync(postgres, Schema, Schema + "_events")).Should().BeEquivalentTo(before, "a sweep never runs DDL");
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, Schema, Schema + "_events")).Should().BeEquivalentTo(before, "a sweep never runs DDL");
     }
 }

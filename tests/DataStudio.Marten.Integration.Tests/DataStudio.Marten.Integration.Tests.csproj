@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
-    <SharedTestFiles>EveryoneIsAdmitted;MartenHealthEvaluationAt;MartenSettingsOf;RepositoryRoot;StoreRoutesForTests;Visitors</SharedTestFiles>
+    <SharedTestFiles>EveryoneIsAdmitted;MartenHealthEvaluationAt;MartenSettingsOf;RepositoryRoot;StoreRoutesForTests;Visitors;DockerAvailability;HealthLiveTestAttributes;HealthSweepProbe;PostgresFact</SharedTestFiles>
   </PropertyGroup>
 
   <!-- Global usings, so no test file repeats them and IDE0005 (a warning, and warnings are errors)

@@ -1,4 +1,4 @@
-namespace DataStudio.Marten.Tests.Support;
+namespace DataStudio;
 
 /// <summary>
 /// The bound on a wait for a gate a test holds shut (1.2-HANG).
@@ -8,7 +8,7 @@ namespace DataStudio.Marten.Tests.Support;
 /// to the service under test. xunit has no timeout of its own, so a gate nobody opens (a test that failed first, or two overlapping
 /// runs of which the wrong one took it) is a test host that sits idle until a CI job's cancellation, with nothing saying which test.
 /// Awaiting the gate through <see cref="Bounded(Task)" /> turns that into a <see cref="TimeoutException" /> on the test that held it.
-/// <c>NoUnboundedGateAwaitTests</c> fails on an await of a gate that does not say so.
+/// <c>NoUnboundedGateAwaitTests</c> and <c>KafkaNoUnboundedGateAwaitTests</c> fail on an await of a gate that does not say so.
 /// </remarks>
 internal static class TestBounds
 {
