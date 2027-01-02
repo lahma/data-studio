@@ -82,7 +82,7 @@ The aim: `tests/Shared/` is where shared test source lives, and no test project 
 - [x] A project names the files it takes in `<SharedTestFiles>`, which `tests/Directory.Build.targets` compiles. Names and not groups: every suite takes another set, and a group would have brought bUnit into suites that must not have it.
 - [x] One file each for the copies of F2. Left: the two `PostgresFixture` (they create different databases) and the two `HealthLiveTestConventionTests` (they prove different things).
 - [x] `Visitors.cs` has the two visitors, in the place of 58 private providers. Not done: one builder for the hosts of the 47 live Marten classes. They differ in store options, capabilities and services, so the builder would be as long as what it replaces.
-- [ ] Update `tests/AGENTS.md` ("One browser harness" becomes one shared folder with its groups), `docs/maintainers/testing.md` and `layout.md`.
+- [x] `tests/AGENTS.md`, `testing.md` and `layout.md` name the shared folder.
 
 Risk: `BunitConventionTests` and `SuiteCultureTests` assert that each project compiles them; the group mechanism must keep that visible to those tests.
 
@@ -121,6 +121,8 @@ The file grows by appending, so a page's rules are in up to five places and 330 
 
 ## Phase 6: the clones in src (F9)
 
+*Done 2027-01-02 (#363)*, but for `StoreRegistry.TryResolve` and `TenantOverviewService.GetAsync`, whose two copies answer with their own store's types, and Fisher's bulk delete, which keeps a frame of its own.
+
 Each row is one packet. "Where" is the only place the fences allow.
 
 | Clone | Copies | Where it goes |
@@ -140,16 +142,16 @@ Not planned: splitting the large services (`EventDataService` 2,675 lines, `Tabl
 
 ## Phase 7: the samples (F8)
 
-- [ ] `samples/Shared/Auth/` with `LoginEndpoints.cs`, `DevUsers.cs` and the common part of `SamplePolicies.cs`, linked by the seven hosts. A sample stays a program a person can read top to bottom, so only what is identical moves; each host's own policies stay in the host.
-- [ ] `samples/Shared/EphemeralPostgres.cs` for the five copies (D18's banner and refusal in one place).
-- [ ] The demo domain: `Sample.Fisher/Domain` duplicates `Sample.Marten.Domain`. Link the event and document types that are the same. D17 holds: the domain references no studio either way.
-- [ ] `ReadmeSnippetTests` reads `#region` bodies of each `Program.cs`: no region may move out of it.
+- [x] `samples/Shared/Auth/LoginEndpoints.cs`, linked by the seven hosts. `DevUsers` and `SamplePolicies` stay in each host: they are what a reader of a sample wants to see there.
+- [x] Left: the copies are on purpose, as the Kafka one says. Each has a banner, a setting's name and a reuse identity of its own, so that no sample attaches to another's database, and they differ in more than half of their lines.
+- [x] Left: the documents differ in most of their lines. Four files are the same but for a few lines (`OrderEvents`, `DailySales`, `OrderSummary`, `ShipmentTracker`), too few to tie the Fisher sample to the Marten one.
+- [x] No `#region` moved (`ReadmeSnippetTests`).
 
 ## Phase 8: guidance (F11)
 
-- [ ] `src/DataStudio.Kafka/AGENTS.md`: cut D36, D37 and D43 to the brief form the other decisions have (what, the one rule to keep, the link). Their full text is already in `docs/maintainers/kafka.md`; move there what is only in the area file.
+- [x] `src/DataStudio.Kafka/AGENTS.md`: D36, D37 and D43 are brief; the full text is in `kafka.md`.
 - [ ] `build/AGENTS.md` (36 KB): the same, into `build-and-release.md` and `package-budget-changes.md`.
-- [ ] Tests that read these files: `~Conventions` in the Marten suite.
+- [x] Tests that read these files: `~Conventions` in the Marten suite.
 
 ## Phase 9: Fallout and the dependencies that do not ship (F12, F13, F14)
 
