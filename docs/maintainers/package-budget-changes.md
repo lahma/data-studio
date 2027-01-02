@@ -1320,3 +1320,10 @@ the live suite also takes `Microsoft.Playwright` 1.62.0, already in the budget, 
 CLI move to 10.5.2, and `build/_build.csproj` pins nothing besides Fallout again. Why: 10.5.2's one change is `YamlDotNet` 18.1.2 (GHSA-r5w3-c3gf-w53h), which was the exit
 of the 2026-12-23 pin. Evidence: the build project restores with no warning, `TestPlan` runs, and the four workflows and `.fallout/build.schema.json` regenerate with
 the committed content. Nothing shipped references any of these packages.
+
+**2027-01-02 — The test packages move: Testcontainers 4.15.0 → 4.17.0, `Microsoft.NET.Test.Sdk` 18.10.0 → 18.13.0, `bunit` 2.13.3 → 2.16.3, and `Microsoft.AspNetCore.TestHost` and
+`.Mvc.Testing` 10.0.12 → 10.0.16.** What: the three `Testcontainers.*` rows and the four others; no package is added. Why: Testcontainers.Kafka 4.16.0 no longer ends
+`KAFKA_ADVERTISED_LISTENERS` with a comma ([testcontainers-dotnet#1772](https://github.com/testcontainers/testcontainers-dotnet/pull/1772)), so the loopback listener that filled
+the empty entry goes from `KafkaFixture` and from the Kafka sample. `WithVendor(ApacheSoftwareFoundation)` stays in both: testcontainers-dotnet#1830 was merged after 4.17.0
+was cut. `bunit` 2.16.3 asks for ASP.NET Core and `Microsoft.Extensions.*` 10.0.16, which no component suite pins lower. The ASP.NET Core rows stay on 10.0.x (D1). Nothing shipped
+references any of these packages, and every package floor stays where it was.

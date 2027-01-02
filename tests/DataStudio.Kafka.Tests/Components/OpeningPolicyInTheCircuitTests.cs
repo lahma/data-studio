@@ -329,6 +329,7 @@ public class OpeningPolicyInTheCircuitTests
         rig.Visitor.SignIn("bob");
 
         await held.AskedAsync(2);
+        await routes.InvokeAsync(static () => { }); // the page goes in the dispatcher's step that asked
         rig.Page.Disposed.Should().Be(1, "nobody has said yes to this visitor yet");
         routes.FindAll("h1, .ms-sidebar").Should().BeEmpty();
         held.Questions[1].Answer.SetResult(false);

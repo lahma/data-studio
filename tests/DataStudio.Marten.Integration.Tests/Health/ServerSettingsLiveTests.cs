@@ -13,7 +13,7 @@ namespace DataStudio.Marten.Integration.Tests.Health;
 /// </summary>
 /// <remarks>
 /// <b>The shared server runs without durability.</b> The Testcontainers PostgreSQL module starts every server with
-/// <c>fsync</c>, <c>full_page_writes</c> and <c>synchronous_commit</c> off (<c>PostgreSqlBuilder.Init</c>, 4.15.0), so S02
+/// <c>fsync</c>, <c>full_page_writes</c> and <c>synchronous_commit</c> off (<c>PostgreSqlBuilder.Init</c>, 4.17.0), so S02
 /// fires here by design - which makes it this check's live "fires" case - and its quiet case runs on
 /// <see cref="ServerSafetyServerFixture" />, which turns them back on.
 /// </remarks>

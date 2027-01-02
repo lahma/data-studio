@@ -193,8 +193,8 @@ public sealed class PooledServerFixture : IAsyncLifetime
             .WithNetwork(network)
             .WithEntrypoint("/usr/bin/pgbouncer")
             .WithCommand("/etc/pgbouncer/pgbouncer.ini")
-            .WithResourceMapping(Encoding.UTF8.GetBytes(Ini), "/etc/pgbouncer/pgbouncer.ini")
-            .WithResourceMapping(Encoding.UTF8.GetBytes(Userlist), "/etc/pgbouncer/userlist.txt")
+            .WithResourceMapping(Encoding.UTF8.GetBytes(Ini), FilePath.Of("/etc/pgbouncer/pgbouncer.ini"))
+            .WithResourceMapping(Encoding.UTF8.GetBytes(Userlist), FilePath.Of("/etc/pgbouncer/userlist.txt"))
             .WithPortBinding(BouncerPort, true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(BouncerPort))
             .Build();
