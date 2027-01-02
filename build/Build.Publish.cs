@@ -185,6 +185,7 @@ partial class Build
             }
 
             AssertTheReleasePackagesAndNothingElse();
+            AssertTheStylesheetHasNoComments(PackagesDirectory / $"{ShellPackageId}.{Version}.nupkg");
 
             foreach (var package in ReleasePackages)
             {
@@ -525,6 +526,20 @@ partial class Build
             $"'{PackagesDirectory}' must hold exactly {string.Join(", ", expected)}; it holds " +
             $"[{string.Join(", ", found)}]. Run Pack, which packs all sixteen at the CHANGELOG version {Version} " +
             $"(the Kafka packages as {Version}).");
+    }
+
+    /// <summary>
+    /// The shell's package carries the stylesheet without its comments, which are more than half of its download: the swap in <c>DataStudio.csproj</c> hangs on
+    /// a target of the SDK, and an SDK that renamed it would pack the source without a word.
+    /// </summary>
+    static void AssertTheStylesheetHasNoComments(AbsolutePath package)
+    {
+        using var archive = ZipFile.OpenRead(package);
+        using var reader = new StreamReader(archive.GetEntry("staticwebassets/css/studio.css").NotNull($"'{package.Name}' has no staticwebassets/css/studio.css.").Open());
+        var stylesheet = reader.ReadToEnd();
+
+        Assert.True(stylesheet.Contains(".ms-studio", StringComparison.Ordinal) && !stylesheet.Contains("/*", StringComparison.Ordinal),
+            $"The studio.css in '{package.Name}' must be the source without its comments: see DataStudioStripStylesheetComments in DataStudio.csproj.");
     }
 
     /// <summary>
