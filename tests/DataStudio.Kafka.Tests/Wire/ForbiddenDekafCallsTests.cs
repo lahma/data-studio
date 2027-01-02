@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 
 using Dekaf.Admin;
@@ -32,8 +31,6 @@ public class ForbiddenDekafCallsTests
         + "|DescribeTopicsAsync|ListConsumerGroups|ListGroups|GetCommitted|WithGroup(?!InstanceId$)|WithOffsetCommit|WithEnableAutoCommit|WithInterceptor|WithAutoCommit|Unassign|Assign$)",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
-
-    private static readonly Dictionary<short, OpCode> OpCodesByValue = BuildOpCodes();
 
     [Fact]
     public void Kafka_Dekaf_calls_no_forbidden_dekaf_api()
@@ -483,21 +480,9 @@ public class ForbiddenDekafCallsTests
     private static IEnumerable<MethodBase> CalledDekafMethods(IEnumerable<Type> types) =>
         CalledMethodsOf(types, []).Where(static x => x.DeclaringType?.Assembly.GetName().Name?.StartsWith("Dekaf", StringComparison.Ordinal) == true);
 
-    private static IEnumerable<MethodBase> CalledMethodsOf(IEnumerable<Type> types, List<string> unresolved)
-    {
-        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
-        foreach (Type type in types)
-        {
-            foreach (MethodBase method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
-            {
-                foreach (MethodBase called in CalledMethods(method, unresolved))
-                {
-                    yield return called;
-                }
-            }
-        }
-    }
+    /// <summary>Every method or constructor any type's methods reference; a token that cannot be resolved is added to <paramref name="unresolved" />.</summary>
+    private static IEnumerable<MethodBase> CalledMethodsOf(IEnumerable<Type> types, List<string> unresolved) =>
+        IlCode.MethodsOf(types).SelectMany(x => IlCode.Calls(x, unresolved, namedByToken: true));
 
     private static IEnumerable<string> ReflectionOffenders(IEnumerable<Type> types)
     {
@@ -571,78 +556,8 @@ public class ForbiddenDekafCallsTests
     private static string Name(Type type) =>
         type.IsGenericType ? type.Name + "<" + string.Join(", ", type.GetGenericArguments().Select(Name)) + ">" : type.Name;
 
-    internal static IEnumerable<MethodBase> CalledMethods(MethodBase method, List<string> unresolved)
-    {
-        byte[]? il = method.GetMethodBody()?.GetILAsByteArray();
-
-        if (il is null)
-        {
-            yield break;
-        }
-
-        Type[]? typeArguments = method.DeclaringType is { IsGenericType: true } ? method.DeclaringType.GetGenericArguments() : null;
-        Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
-        int position = 0;
-
-        while (position < il.Length)
-        {
-            OpCode opCode = il[position] == 0xFE
-                ? OpCodesByValue[(short) (0xFE00 | il[position + 1])]
-                : OpCodesByValue[il[position]];
-            position += opCode.Size;
-
-            int operandSize = opCode.OperandType switch
-            {
-                OperandType.InlineNone => 0,
-                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                OperandType.InlineVar => 2,
-                OperandType.InlineI8 or OperandType.InlineR => 8,
-                OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                _ => 4,
-            };
-
-            bool isCall = opCode == OpCodes.Call || opCode == OpCodes.Callvirt || opCode == OpCodes.Newobj || opCode == OpCodes.Ldftn || opCode == OpCodes.Ldvirtftn;
-
-            if (isCall || opCode == OpCodes.Ldtoken)
-            {
-                MethodBase? resolved = null;
-                int token = BitConverter.ToInt32(il, position);
-
-                try
-                {
-                    resolved = isCall
-                        ? method.Module.ResolveMethod(token, typeArguments, methodArguments)
-                        : method.Module.ResolveMember(token, typeArguments, methodArguments) as MethodBase;
-                }
-                catch (ArgumentException)
-                {
-                    unresolved.Add(method.DeclaringType?.FullName + "." + method.Name + " token 0x" + token.ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
-                }
-
-                if (resolved is not null)
-                {
-                    yield return resolved;
-                }
-            }
-
-            position += operandSize;
-        }
-    }
-
-    private static Dictionary<short, OpCode> BuildOpCodes()
-    {
-        Dictionary<short, OpCode> result = [];
-
-        foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
-        {
-            if (field.GetValue(null) is OpCode opCode)
-            {
-                result[opCode.Value] = opCode;
-            }
-        }
-
-        return result;
-    }
+    /// <summary>What a method calls, takes a delegate to or names with <c>ldtoken</c>.</summary>
+    internal static IEnumerable<MethodBase> CalledMethods(MethodBase method, List<string> unresolved) => IlCode.Calls(method, unresolved, namedByToken: true);
 
     /// <summary>What the scan has to find. Never called.</summary>
     private static class Fixture

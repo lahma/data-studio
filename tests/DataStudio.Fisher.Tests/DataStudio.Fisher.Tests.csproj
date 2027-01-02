@@ -8,7 +8,7 @@
     <IsTestProject>true</IsTestProject>
     <SharedTestFiles>
       Baseline;BunitConventionTests;ChipTones;ModuleVersionGuardContract;RepositoryRoot;RowKeysScript;SuiteCultureTests;
-      TestAuthenticationStateProvider;WordsSnapshot
+      TestAuthenticationStateProvider;WordsSnapshot;IlCode
     </SharedTestFiles>
   </PropertyGroup>
 

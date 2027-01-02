@@ -72,7 +72,7 @@ public class ConfluentClientGuardTests
     [MemberData(nameof(DriverChoosingEntryPoints))]
     public void Both_guards_run_before_the_body_that_names_the_engines_internals(System.Reflection.MethodInfo entry)
     {
-        List<System.Reflection.MethodBase> calls = Calls(entry);
+        List<System.Reflection.MethodBase> calls = [.. IlCode.Calls(entry, [])];
         int version = calls.FindIndex(static x => x.DeclaringType == typeof(KafkaConfluentVersionGuard) && x.Name == nameof(KafkaConfluentVersionGuard.Ensure));
         int client = calls.FindIndex(static x => x.DeclaringType == typeof(ConfluentClientGuard) && x.Name == nameof(ConfluentClientGuard.Ensure));
         int body = calls.FindIndex(static x => x.DeclaringType == typeof(KafkaConfluentExtensions));
@@ -80,31 +80,5 @@ public class ConfluentClientGuardTests
         version.Should().BeGreaterThanOrEqualTo(0, "the engine's own build is checked first");
         client.Should().BeGreaterThan(version, "and then the client's");
         body.Should().BeGreaterThan(client, "before the body that names the engine's internals runs");
-    }
-
-    /// <summary>The methods an entry point calls, in IL order: a <c>call</c> (0x28) and its token, resolved or skipped when the byte is no instruction.</summary>
-    private static List<System.Reflection.MethodBase> Calls(System.Reflection.MethodInfo method)
-    {
-        byte[] il = method.GetMethodBody()!.GetILAsByteArray()!;
-        List<System.Reflection.MethodBase> calls = [];
-
-        for (int i = 0; i < il.Length - 4; i++)
-        {
-            if (il[i] != 0x28)
-            {
-                continue;
-            }
-
-            try
-            {
-                calls.Add(method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1))!);
-                i += 4;
-            }
-            catch (ArgumentException)
-            {
-            }
-        }
-
-        return calls;
     }
 }

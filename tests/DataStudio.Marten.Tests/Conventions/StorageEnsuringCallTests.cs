@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 
 using JasperFx.Events;
@@ -700,17 +699,8 @@ public class StorageEnsuringCallTests
     /// <summary>Reads method bodies for calls into Marten, JasperFx and Weasel.</summary>
     private static class IlScan
     {
-        private const BindingFlags Declared =
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
         private static readonly HashSet<string> Names =
             new([.. Members, .. GenericOnlyMembers, .. CompiledOnlyMembers], StringComparer.Ordinal);
-
-        private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
-            .GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Select(static field => (OpCode) field.GetValue(null)!)
-            .GroupBy(static code => code.Value)
-            .ToDictionary(static group => group.Key, static group => group.First());
 
         /// <summary>A target that ensures storage: one of the listed names, declared in Marten, JasperFx or Weasel.</summary>
         public static bool EnsuresStorage(MethodBase target) =>
@@ -786,101 +776,22 @@ public class StorageEnsuringCallTests
             Dictionary<(string Type, string Member), List<string>> calls = new();
             List<string> unresolved = [];
 
-            foreach (Type type in assembly.GetTypes())
+            foreach (MethodBase method in IlCode.MethodsOf(assembly.GetTypes()))
             {
-                foreach (MethodBase method in type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
+                foreach (MethodBase target in IlCode.Calls(method, unresolved).Where(counts))
                 {
-                    if (method.GetMethodBody()?.GetILAsByteArray() is not { } il)
+                    (string Type, string Member) key = (IlCode.Outermost(method.DeclaringType!).FullName!, target.Name);
+
+                    if (!calls.TryGetValue(key, out List<string>? sources))
                     {
-                        continue;
+                        calls[key] = sources = [];
                     }
 
-                    foreach (MethodBase target in Targets(method, il, unresolved))
-                    {
-                        if (!counts(target))
-                        {
-                            continue;
-                        }
-
-                        (string Type, string Member) key = (Outermost(type).FullName!, target.Name);
-
-                        if (!calls.TryGetValue(key, out List<string>? sources))
-                        {
-                            calls[key] = sources = [];
-                        }
-
-                        sources.Add(SourceMember(method));
-                    }
+                    sources.Add(SourceMember(method));
                 }
             }
 
             return new Result(calls, unresolved);
-        }
-
-        private static IEnumerable<MethodBase> Targets(MethodBase method, byte[] il, List<string> unresolved)
-        {
-            int position = 0;
-
-            while (position < il.Length)
-            {
-                short value = il[position] == 0xFE && position + 1 < il.Length
-                    ? unchecked((short) (0xFE00 | il[++position]))
-                    : il[position];
-                position++;
-
-                OpCode code = ByValue[value];
-
-                if (code == OpCodes.Call || code == OpCodes.Callvirt || code == OpCodes.Ldftn || code == OpCodes.Ldvirtftn)
-                {
-                    int token = BitConverter.ToInt32(il, position);
-
-                    if (Resolve(method, token) is { } target)
-                    {
-                        yield return target;
-                    }
-                    else
-                    {
-                        unresolved.Add($"{method.DeclaringType?.FullName}.{method.Name}: {code.Name} 0x{token:x8}");
-                    }
-                }
-
-                position += code.OperandType switch
-                {
-                    OperandType.InlineNone => 0,
-                    OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                    OperandType.InlineVar => 2,
-                    OperandType.InlineI8 or OperandType.InlineR => 8,
-                    OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                    _ => 4,
-                };
-            }
-        }
-
-        /// <summary>The method a call's token names, or <see langword="null" /> when this context cannot resolve it.</summary>
-        private static MethodBase? Resolve(MethodBase method, int token)
-        {
-            try
-            {
-                return method.Module.ResolveMethod(
-                    token,
-                    method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null,
-                    method.IsGenericMethod ? method.GetGenericArguments() : null);
-            }
-            catch (ArgumentException)
-            {
-                // Counted by the caller as unresolved: a call the scan cannot judge is a failure, never a skip.
-                return null;
-            }
-        }
-
-        private static Type Outermost(Type type)
-        {
-            while (type.DeclaringType is { } outer)
-            {
-                type = outer;
-            }
-
-            return type;
         }
 
         /// <summary>

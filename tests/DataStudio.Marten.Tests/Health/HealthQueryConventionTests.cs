@@ -262,13 +262,13 @@ public class HealthQueryConventionTests
             if (buildsQueries)
             {
                 sites.Should().Contain(
-                    x => IlScan.Outermost(x.DeclaringType!).Namespace == buildersNamespace,
+                    x => IlCode.Outermost(x.DeclaringType!).Namespace == buildersNamespace,
                     "{0}'s builders construct health queries, so a scan of it that found none would be reading nothing", assembly.GetName().Name);
             }
 
             offenders.AddRange(
                 sites
-                    .Where(x => IlScan.Outermost(x.DeclaringType!).Namespace != buildersNamespace)
+                    .Where(x => IlCode.Outermost(x.DeclaringType!).Namespace != buildersNamespace)
                     .Select(static x => x.DeclaringType!.Assembly.GetName().Name + ": " + x.DeclaringType!.FullName + "." + x.Name));
         }
 
@@ -571,44 +571,12 @@ public class HealthQueryConventionTests
     /// <summary>Reads method bodies for one instruction: <c>newobj</c> of a given type's constructor.</summary>
     private static class IlScan
     {
-        private const BindingFlags Declared =
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
-        private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
-            .GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Select(static field => (OpCode) field.GetValue(null)!)
-            .GroupBy(static code => code.Value)
-            .ToDictionary(static group => group.Key, static group => group.First());
-
         /// <summary>Every method or constructor of <paramref name="assembly" /> that constructs <paramref name="target" />.</summary>
-        public static List<MethodBase> Constructions(Assembly assembly, Type target)
-        {
-            List<MethodBase> sites = [];
-
-            foreach (Type type in assembly.GetTypes())
-            {
-                foreach (MethodBase method in type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
-                {
-                    if (method.GetMethodBody()?.GetILAsByteArray() is { } il && Constructs(method, il, target))
-                    {
-                        sites.Add(method);
-                    }
-                }
-            }
-
-            return sites;
-        }
-
-        /// <summary>The type a nested (or compiler-generated) type is declared in, all the way out.</summary>
-        public static Type Outermost(Type type)
-        {
-            while (type.DeclaringType is { } outer)
-            {
-                type = outer;
-            }
-
-            return type;
-        }
+        public static List<MethodBase> Constructions(Assembly assembly, Type target) =>
+        [
+            .. IlCode.MethodsOf(assembly.GetTypes())
+                .Where(method => IlCode.Instructions(method).Any(x => x.Code == OpCodes.Newobj && IlCode.MemberAt(method, x.Operand)?.DeclaringType == target)),
+        ];
 
         /// <summary>Whether <paramref name="type" /> is <paramref name="outer" /> or nested inside it.</summary>
         public static bool Encloses(Type outer, Type type)
@@ -622,56 +590,6 @@ public class HealthQueryConventionTests
             }
 
             return false;
-        }
-
-        private static bool Constructs(MethodBase method, byte[] il, Type target)
-        {
-            int position = 0;
-
-            while (position < il.Length)
-            {
-                short value = il[position] == 0xFE && position + 1 < il.Length
-                    ? unchecked((short) (0xFE00 | il[++position]))
-                    : il[position];
-                position++;
-
-                OpCode code = ByValue[value];
-
-                if (code == OpCodes.Newobj
-                    && Resolve(method, BitConverter.ToInt32(il, position)) is { } constructor
-                    && constructor.DeclaringType == target)
-                {
-                    return true;
-                }
-
-                position += code.OperandType switch
-                {
-                    OperandType.InlineNone => 0,
-                    OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                    OperandType.InlineVar => 2,
-                    OperandType.InlineI8 or OperandType.InlineR => 8,
-                    OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                    _ => 4,
-                };
-            }
-
-            return false;
-        }
-
-        private static MethodBase? Resolve(MethodBase method, int token)
-        {
-            try
-            {
-                return method.Module.ResolveMethod(
-                    token,
-                    method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null,
-                    method.IsGenericMethod ? method.GetGenericArguments() : null);
-            }
-            catch (ArgumentException)
-            {
-                // A token this context cannot resolve is not a constructor of a non-generic sealed record.
-                return null;
-            }
         }
     }
 }

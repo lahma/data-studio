@@ -151,7 +151,7 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
    it, so `BunitConventionTests` fails on a call of any synchronous one. A test that holds the handler open keeps the task, waits for what the click opens,
    and awaits the task once it has released the handler. While something redraws the page on its own, such as a run in flight, the lookup and the event
    are one step: `await page.InvokeAsync(() => page.Find(…).ClickAsync())`. A test that holds a gate shut awaits it through `Bounded()`
-   (`TestBounds`, one copy per fast suite); `NoUnboundedGateAwaitTests` fails on an unbounded await of a gate in the Marten and Kafka
+   (`TestBounds`); `NoUnboundedGateAwaitTests` fails on an unbounded await of a gate in the Marten and Kafka
    fast suites (`KafkaNoUnboundedGateAwaitTests`), and CI runs the fast suites and the live Firebird one with a ten-minute blame-hang
    timeout, so a hang fails with a dump naming the test.
    The Playwright scenarios live in `Browser/`

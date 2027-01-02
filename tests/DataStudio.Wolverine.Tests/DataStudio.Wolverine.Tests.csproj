@@ -10,7 +10,7 @@
     <DataStudioWolverinePinsWolverine>true</DataStudioWolverinePinsWolverine>
     <SharedTestFiles>
       Baseline;BunitConventionTests;CapturingLoggerProvider;EveryoneIsAdmitted;ManualTimeProvider;ModuleVersionGuardContract;RepositoryRoot;
-      SuiteCultureTests;TestAuthenticationStateProvider;WordsSnapshot
+      SuiteCultureTests;TestAuthenticationStateProvider;WordsSnapshot;IlCode
     </SharedTestFiles>
   </PropertyGroup>
 

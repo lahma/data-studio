@@ -336,12 +336,6 @@ public partial class WolverineCallAllowListTests
     private static readonly string[] DisposalAndHostedMembers =
         [.. DisposalAndHostedTypes.SelectMany(static x => x.GetMethods()).Select(static x => x.Name).Distinct(StringComparer.Ordinal)];
 
-    private static readonly Dictionary<short, OpCode> OpCodesByValue = typeof(OpCodes)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Select(static field => (OpCode) field.GetValue(null)!)
-        .GroupBy(static code => code.Value)
-        .ToDictionary(static group => group.Key, static group => group.First());
-
     /// <summary>The kinds of thing the scan reports; the fixture proves each is needed by scanning with it turned off.</summary>
     [Flags]
     public enum Detections
@@ -849,7 +843,7 @@ public partial class WolverineCallAllowListTests
                 }
 
                 Body context = new(method, body, Decode(body.GetILAsByteArray()!));
-                string caller = Outermost(method.DeclaringType!).FullName!;
+                string caller = IlCode.Outermost(method.DeclaringType!).FullName!;
                 string origin = OriginOf(method);
 
                 for (int index = 0; index < context.Instructions.Count; index++)
@@ -1331,10 +1325,7 @@ public partial class WolverineCallAllowListTests
         while (position < il.Length)
         {
             int start = position;
-            short value = il[position] == 0xFE && position + 1 < il.Length ? unchecked((short) (0xFE00 | il[++position])) : il[position];
-            position++;
-
-            OpCode code = OpCodesByValue[value];
+            OpCode code = IlCode.OpCodeAt(il, ref position);
             int operand = 0;
             int[] jumps = [];
 
@@ -1389,16 +1380,6 @@ public partial class WolverineCallAllowListTests
         {
             yield return inner;
         }
-    }
-
-    private static Type Outermost(Type type)
-    {
-        while (type.DeclaringType is { } outer)
-        {
-            type = outer;
-        }
-
-        return type;
     }
 
     private static bool IsWolverineOrJasperFx(Type type) =>
