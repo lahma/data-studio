@@ -8,6 +8,10 @@
     <!-- Selects the conditional FirebirdSql.Data.FirebirdClient PackageVersion row in Directory.Packages.props, as DataStudio.Firebird.csproj does, so this project
          restores the one the module is pinned to and nothing else decides it. -->
     <DataStudioFirebirdPinsFirebird>true</DataStudioFirebirdPinsFirebird>
+    <SharedTestFiles>
+      Baseline;BunitConventionTests;ManualTimeProvider;ModuleVersionGuardContract;RepositoryRoot;SuiteCultureTests;TestAuthenticationStateProvider;
+      WordsSnapshot;IlCode;AsyncVoidContract;PublicSurface
+    </SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -29,19 +33,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Firebird/DataStudio.Firebird.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
-    <!-- What every module that shares the startup guard (src/Shared/) is held to, derived once per module. -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/ModuleVersionGuardContract.cs" Link="Support/Linked/ModuleVersionGuardContract.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
-    <!-- The fast suites run in fi-FI (testing.md): its module initializer makes that culture the process's default. -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />
-    <Compile Include="../DataStudio.Postgres.Tests/Support/ManualTimeProvider.cs" Link="Support/Linked/ManualTimeProvider.cs" />
   </ItemGroup>
 
 </Project>

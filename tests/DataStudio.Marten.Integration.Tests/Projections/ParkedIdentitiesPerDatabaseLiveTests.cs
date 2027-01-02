@@ -1,5 +1,3 @@
-using System.Security.Claims;
-
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Internal.Sql;
@@ -81,7 +79,7 @@ public class ParkedIdentitiesPerDatabaseLiveTests(PostgresFixture postgres) : IA
             .AddAsyncDaemon(DaemonMode.Solo);
 
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         builder.Services.AddDataStudio().AddMarten(options => options.Capabilities = MartenCapabilities.All());
 
         host = builder.Build();
@@ -231,11 +229,5 @@ public class ParkedIdentitiesPerDatabaseLiveTests(PostgresFixture postgres) : IA
             connection);
 
         await command.ExecuteNonQueryAsync(Token);
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

@@ -317,7 +317,7 @@ public class ParkedIdentitiesLiveTests(PostgresFixture postgres)
             await drop.ExecuteNonQueryAsync(Token);
         }
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema, host.EventSchema);
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, host.EventSchema);
 
         ParkedCounts counts = await ReadAsync(host, service => service.GetCountsAsync(host.Scope, Token));
         ParkedIdentityPage page = await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = Projection }, Token));
@@ -330,7 +330,7 @@ public class ParkedIdentitiesLiveTests(PostgresFixture postgres)
         Findings(sweep, "D11").Should().BeEmpty();
         Result(sweep, "D11").Outcome.Should().Be(HealthCheckOutcome.Checked);
 
-        (await HealthSweepProbe.SnapshotAsync(postgres, schema, host.EventSchema)).Should().BeEquivalentTo(before, "a read creates nothing (hard rule 14)");
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, host.EventSchema)).Should().BeEquivalentTo(before, "a read creates nothing (hard rule 14)");
         host.Logs.Lines.Where(static x => x.Level >= LogLevel.Information).Should().BeEmpty("an expected state logs nothing above Debug");
     }
 }

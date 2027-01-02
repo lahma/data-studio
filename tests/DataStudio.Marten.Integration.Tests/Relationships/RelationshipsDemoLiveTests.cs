@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Live;
@@ -526,7 +525,7 @@ public class RelationshipsDemoLiveTests(RelationshipsDemoFixture fixture) : ICla
         });
 
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         string connectionString = fixture.ConnectionString;
 
@@ -562,13 +561,5 @@ public class RelationshipsDemoLiveTests(RelationshipsDemoFixture fixture) : ICla
         await using NpgsqlConnection connection = await fixture.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync(Token);
-    }
-
-    /// <summary>Somebody is signed in; who they are is the policy's business, not this test's.</summary>
-    private sealed class SignedIn : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }

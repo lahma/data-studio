@@ -6,6 +6,10 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
+    <SharedTestFiles>
+      Baseline;BunitConventionTests;ChipTones;ModuleVersionGuardContract;RepositoryRoot;RowKeysScript;SuiteCultureTests;
+      TestAuthenticationStateProvider;WordsSnapshot;IlCode;AsyncVoidContract;PublicSurface
+    </SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -32,20 +36,6 @@
     <ProjectReference Include="../../src/DataStudio.Fisher/DataStudio.Fisher.csproj" />
     <!-- Only for FisherSampleHostTests: the sample is built, and started from its own build output as a child process (it needs no Docker), as the SQLite tests do for theirs. -->
     <ProjectReference Include="../../samples/DataStudio.Sample.Fisher/DataStudio.Sample.Fisher.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
-    <!-- What every module that shares the startup guard (src/Shared/) is held to, derived once per module. -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/ModuleVersionGuardContract.cs" Link="Support/Linked/ModuleVersionGuardContract.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/ChipTones.cs" Link="Support/Linked/ChipTones.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RowKeysScript.cs" Link="Support/Linked/RowKeysScript.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
-    <!-- The fast suites run in fi-FI (testing.md): its module initializer makes that culture the process's default. -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />
   </ItemGroup>
 
   <!-- The browser harness every suite shares (tests/Shared/Browser/): compiled in, as src/Shared/ is into the packages. -->

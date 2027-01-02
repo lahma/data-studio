@@ -29,7 +29,7 @@ public class TableHealthSweepLiveTests(PostgresFixture postgres)
     public async Task A_sweep_over_a_tenant_partitioned_table_locks_no_partition_and_creates_nothing()
     {
         const string schema = "health_tables_partitions";
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
 
         await using HealthLiveHost host = await HealthLiveHost.CreateAsync(
             postgres,
@@ -49,7 +49,7 @@ public class TableHealthSweepLiveTests(PostgresFixture postgres)
         string parent = host.Store.Options.FindOrResolveDocumentType(typeof(HealthTenantThing)).TableName.Name;
         (await PartitionCountAsync(schema, parent)).Should().BeGreaterThanOrEqualTo(Tenants, "the store really is tenant-partitioned");
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events");
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events");
 
         await using NpgsqlConnection migration = await postgres.OpenAsync(Token);
         await using NpgsqlTransaction holding = await migration.BeginTransactionAsync(Token);
@@ -79,7 +79,7 @@ public class TableHealthSweepLiveTests(PostgresFixture postgres)
         probe.Locks.Where(x => TableStatements(report).Contains(x.Statement)).Should().Contain(static x => x.IsCatalogRead,
             "the table checks' statements were observed, so the empty set above is not vacuous");
 
-        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events");
+        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events");
         after.Should().BeEquivalentTo(before, "a sweep never runs DDL");
     }
 
@@ -102,7 +102,7 @@ public class TableHealthSweepLiveTests(PostgresFixture postgres)
                 o.Schema.For<HealthCounterThing>();
             });
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events");
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events");
 
         HealthReport report = await ReportAsync(host);
 
@@ -111,7 +111,7 @@ public class TableHealthSweepLiveTests(PostgresFixture postgres)
         status.Note.Should().Contain("mt_hilo does not exist");
         status.Statements.Should().ContainSingle("the existence check, and never the read").Which.Sql.Should().Contain("pg_catalog.pg_class");
 
-        (await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events")).Should().BeEquivalentTo(before)
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events")).Should().BeEquivalentTo(before)
             .And.NotContain("relation:" + schema + ".mt_hilo:r");
         host.Logs.WarningsOrWorse.Should().BeEmpty("an absent mt_hilo is an expected state");
     }
@@ -121,7 +121,7 @@ public class TableHealthSweepLiveTests(PostgresFixture postgres)
     public async Task The_deeper_sample_reads_only_visible_document_tables_and_creates_nothing()
     {
         const string schema = "health_t09_sweep";
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
 
         await using HealthLiveHost host = await HealthLiveHost.CreateAsync(
             postgres,
@@ -134,7 +134,7 @@ public class TableHealthSweepLiveTests(PostgresFixture postgres)
         await InsertAsync(postgres, TableOf<HealthScanThing>(host.Store), 1_200);
         await InsertAsync(postgres, TableOf<Customer>(host.Store), 1_200, "jsonb_build_object('Email', 'c' || g || '@example.invalid')");
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events");
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events");
 
         HealthReport report = await ReportAsync(host, deeper: true);
 
@@ -149,7 +149,7 @@ public class TableHealthSweepLiveTests(PostgresFixture postgres)
         probe.BeyondCatalogReads.Should().Contain(static x => x.Relation == "mt_doc_healthscanthing",
             "the sample really read the table, so the probe saw it");
 
-        (await HealthSweepProbe.SnapshotAsync(postgres, schema, schema + "_events")).Should().BeEquivalentTo(before);
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, schema + "_events")).Should().BeEquivalentTo(before);
     }
 
     /// <summary>

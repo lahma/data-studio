@@ -1,7 +1,8 @@
-using Npgsql;
 using DataStudio.Postgres.Services.Health;
 
-namespace DataStudio.Postgres.Integration.Tests.Health;
+using Npgsql;
+
+namespace DataStudio;
 
 /// <summary>One lock a health statement's session held while its transaction was still open.</summary>
 /// <param name="LockType">pg_locks.locktype - <c>relation</c>, <c>virtualxid</c>, <c>advisory</c>...</param>
@@ -35,22 +36,27 @@ internal sealed record HeldLock(string LockType, string Mode, string? Schema, st
 /// advisory lock, or calls a function that locks what it lists (D27) shows up there.
 /// </para>
 /// <para>
-/// <b>No DDL.</b> <see cref="SnapshotAsync(PostgresFixture, string[])" /> lists every relation, routine, type, trigger and constraint in
+/// <b>No DDL.</b> <see cref="SnapshotAsync(Func{CancellationToken, Task{NpgsqlConnection}}, string[])" /> lists every relation, routine, type, trigger and constraint in
 /// a set of schemas - the test's own, never the whole database, because other test classes create objects in
 /// parallel - and a sweep must leave the snapshot exactly as it found it.
 /// </para>
 /// <para>
-/// Usage, for a later packet: <c>HealthSweepProbe probe = new(postgres)</c>; build the host with
+/// Usage: <c>HealthSweepProbe probe = new(postgres.OpenAsync)</c>; build the host with
 /// <c>services: s =&gt; s.AddSingleton&lt;IHealthStatementObserver&gt;(probe)</c>; take a snapshot; run the
 /// sweep; then <c>probe.StatementsObserved.Should().BePositive()</c> (so "no locks" is not "nothing ran"),
 /// <c>probe.BeyondCatalogReads.Should().BeEmpty()</c> and compare a second snapshot to the first.
 /// </para>
+/// <para>
+/// <b>A database of the test's own</b> is named to the constructor and to the snapshot: the second connection has to be to
+/// the database the statements ran in, because <c>pg_locks</c> names a relation by an oid that only that database's
+/// <c>pg_class</c> resolves.
+/// </para>
 /// </remarks>
 internal sealed class HealthSweepProbe(Func<CancellationToken, Task<NpgsqlConnection>> openSecond) : IHealthStatementObserver
 {
-    /// <summary>A probe whose second connection is the shared fixture's.</summary>
-    public HealthSweepProbe(PostgresFixture postgres)
-        : this(token => postgres.OpenAsync(token))
+    /// <summary>A probe of a database of the test's own, by its connection string.</summary>
+    public HealthSweepProbe(string connectionString)
+        : this(token => OpenAsync(connectionString, token))
     {
     }
 
@@ -113,19 +119,13 @@ internal sealed class HealthSweepProbe(Func<CancellationToken, Task<NpgsqlConnec
         }
     }
 
-    /// <summary>
-    /// Every object in <paramref name="schemas" />, by name and kind - read on a connection of the test's
-    /// own, so nothing of the studio's is in the measurement.
-    /// </summary>
-    public static Task<IReadOnlySet<string>> SnapshotAsync(PostgresFixture postgres, params string[] schemas)
-    {
-        ArgumentNullException.ThrowIfNull(postgres);
-        return SnapshotAsync(token => postgres.OpenAsync(token), schemas);
-    }
+    /// <summary>Every object in <paramref name="schemas" /> of a database of the test's own, by name and kind.</summary>
+    public static Task<IReadOnlySet<string>> SnapshotAsync(string connectionString, params string[] schemas) =>
+        SnapshotAsync(token => OpenAsync(connectionString, token), schemas);
 
     /// <summary>
-    /// Every object in <paramref name="schemas" /> of the database <paramref name="open" /> connects to - a database of the
-    /// test's own (X4) - by name and kind.
+    /// Every object in <paramref name="schemas" /> of the database <paramref name="open" /> connects to, by name and kind - read on
+    /// a connection of the test's own, so nothing of the studio's is in the measurement.
     /// </summary>
     public static async Task<IReadOnlySet<string>> SnapshotAsync(Func<CancellationToken, Task<NpgsqlConnection>> open, params string[] schemas)
     {
@@ -158,5 +158,21 @@ internal sealed class HealthSweepProbe(Func<CancellationToken, Task<NpgsqlConnec
         }
 
         return objects;
+    }
+
+    private static async Task<NpgsqlConnection> OpenAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        NpgsqlConnection connection = new(connectionString);
+
+        try
+        {
+            await connection.OpenAsync(cancellationToken);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
     }
 }

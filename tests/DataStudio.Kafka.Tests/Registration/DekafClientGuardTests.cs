@@ -121,7 +121,7 @@ public class DekafClientGuardTests
     public void The_guard_runs_before_the_body_that_names_the_engines_internals_and_after_the_engines_own_build_is_checked(string entryPoint)
     {
         MethodInfo entry = typeof(KafkaDekafExtensions).GetMethod(entryPoint)!;
-        List<MethodBase> calls = Calls(entry);
+        List<MethodBase> calls = [.. IlCode.Calls(entry, [])];
         int version = calls.FindIndex(static x => x.DeclaringType == typeof(KafkaDekafVersionGuard) && x.Name == nameof(KafkaDekafVersionGuard.Ensure));
         int client = calls.FindIndex(static x => x.DeclaringType == typeof(DekafClientGuard) && x.Name == nameof(DekafClientGuard.Ensure));
         int body = calls.FindIndex(static x => x.DeclaringType == typeof(KafkaDekafExtensions));
@@ -140,31 +140,5 @@ public class DekafClientGuardTests
         typeof(DekafClientGuard).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
             .SelectMany(static x => x.GetParameters().Select(static p => p.ParameterType).Append(x.ReturnType))
             .Should().OnlyContain(static x => x.Assembly != typeof(global::Dekaf.Admin.AdminClient).Assembly);
-    }
-
-    /// <summary>The methods an entry point calls, in IL order: a <c>call</c> (0x28) and its token, resolved or skipped when the byte is no instruction.</summary>
-    private static List<MethodBase> Calls(MethodInfo method)
-    {
-        byte[] il = method.GetMethodBody()!.GetILAsByteArray()!;
-        List<MethodBase> calls = [];
-
-        for (int i = 0; i < il.Length - 4; i++)
-        {
-            if (il[i] != 0x28)
-            {
-                continue;
-            }
-
-            try
-            {
-                calls.Add(method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1))!);
-                i += 4;
-            }
-            catch (ArgumentException)
-            {
-            }
-        }
-
-        return calls;
     }
 }

@@ -73,7 +73,7 @@ public class DeadLetterSoftDeleteLiveTests(PostgresFixture fixture)
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         services.AddMarten(options =>
         {

@@ -12,6 +12,13 @@
     <DataStudioPostgresPinsNpgsql>true</DataStudioPostgresPinsNpgsql>
     <!-- The linked SourceScanner.cs documents itself with crefs to the Marten suite's tests (CS1574), which this project does not compile. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
+    <SharedTestFiles>
+      Baseline;BrowserPaste;BunitConventionTests;CapturingLoggerProvider;ChipTones;ComposedRailAssertions;EveryoneIsAdmitted;FakeDatabaseObjects;
+      FakeDatabaseObjectService;FakeHealthService;FakeRelationshipDataService;FakeTableRows;FakeTableRowService;HostHubOptionsScenarios;LogEventScan;
+      ManualTimeProvider;ModuleVersionGuardContract;NpgsqlKeywords;NumberHeadings;PostgresHealthEvaluationAt;RecordingNavigationManager;
+      RepositoryRoot;SecondModule;ShellGolden;SourceScanner;SuiteCultureTests;SuiteCultureTests.TestServer;TestAuthenticationHandler;
+      TestAuthenticationStateProvider;TestFileProvider;TestPersistentComponentStateStore;WordsSnapshot;Visitors;TestBounds;IlCode;PublicSurface
+    </SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -36,41 +43,9 @@
     <ProjectReference Include="../../src/DataStudio.Postgres/DataStudio.Postgres.csproj" />
   </ItemGroup>
 
-  <!-- The shared studio's test doubles, compiled in from DataStudio.Marten.Tests rather than copied: each one names only
-       The Postgres module's types, and compiling it here keeps it that way - a Marten type added to one breaks this build.
-       A shared test-support project can replace the links later. -->
+  <!-- The worker sample's own service, for its test. -->
   <ItemGroup>
-    <Compile Include="../DataStudio.Marten.Tests/Support/FakeDatabaseObjectService.cs" Link="Support/Linked/FakeDatabaseObjectService.cs" />
-    <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.TestServer.cs" Link="Support/Linked/SuiteCultureTests.TestServer.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/FakeDatabaseObjects.cs" Link="Support/Linked/FakeDatabaseObjects.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/FakeTableRowService.cs" Link="Support/Linked/FakeTableRowService.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/FakeTableRows.cs" Link="Support/Linked/FakeTableRows.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/FakeRelationshipDataService.cs" Link="Support/Linked/FakeRelationshipDataService.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/EveryoneIsAdmitted.cs" Link="Support/Linked/EveryoneIsAdmitted.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationHandler.cs" Link="Support/Linked/TestAuthenticationHandler.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/ComposedRailAssertions.cs" Link="Support/Linked/ComposedRailAssertions.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/BrowserPaste.cs" Link="Support/Linked/BrowserPaste.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/ChipTones.cs" Link="Support/Linked/ChipTones.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/NumberHeadings.cs" Link="Support/Linked/NumberHeadings.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/SecondModule.cs" Link="Support/Linked/SecondModule.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestFileProvider.cs" Link="Support/Linked/TestFileProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/ShellGolden.cs" Link="Support/Linked/ShellGolden.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestPersistentComponentStateStore.cs" Link="Support/Linked/TestPersistentComponentStateStore.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Health/FakeHealthService.cs" Link="Support/Linked/FakeHealthService.cs" />
     <Compile Include="../../samples/DataStudio.Sample.Postgres.Worker/DiagnosticsSummaryService.cs" Link="Support/Linked/DiagnosticsSummaryService.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
-    <!-- What every package that shares the startup guard (src/Shared/) is held to, derived once for each. -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/ModuleVersionGuardContract.cs" Link="Support/Linked/ModuleVersionGuardContract.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SourceScanner.cs" Link="Support/Linked/SourceScanner.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/LogEventScan.cs" Link="Support/Linked/LogEventScan.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/CapturingLoggerProvider.cs" Link="Support/Linked/CapturingLoggerProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/HostHubOptionsScenarios.cs" Link="Support/Linked/HostHubOptionsScenarios.cs" />
   </ItemGroup>
 
 </Project>

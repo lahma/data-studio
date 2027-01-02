@@ -1,9 +1,5 @@
 using DataStudio.Marten.Tests.Conventions;
 
-using Microsoft.AspNetCore.Components;
-
-using PublicApiGenerator;
-
 namespace DataStudio.Fisher.Tests;
 
 /// <summary>
@@ -19,54 +15,17 @@ public class PublicApiTest
     [Fact]
     public void The_public_api_has_not_changed_unintentionally()
     {
-        Baseline.Verify("Verify/PublicApiTest_DataStudioFisher.txt", PublicApi(typeof(FisherOptions).Assembly));
+        Baseline.Verify("Verify/PublicApiTest_DataStudioFisher.txt", PublicSurface.Of(typeof(FisherOptions).Assembly));
     }
 
     /// <summary>The public types by name, so an extra one fails with its name rather than a diff.</summary>
     [Fact]
     public void The_public_types_are_the_registration_the_options_the_capabilities_and_the_resource()
     {
-        Exported(typeof(FisherOptions).Assembly).Should().Equal(
+        PublicSurface.Types(typeof(FisherOptions).Assembly).Should().Equal(
             "DataStudio.Fisher.FisherCapabilities",
             "DataStudio.Fisher.FisherOptions",
             "DataStudio.Fisher.FisherStoreResource",
             "DataStudio.FisherDataStudioBuilderExtensions");
     }
-
-    private static string PublicApi(System.Reflection.Assembly assembly)
-    {
-        var options = new ApiGeneratorOptions
-        {
-            // The same generator options as the other modules' baselines, for the same reasons.
-            ExcludeAttributes =
-            [
-                "System.Diagnostics.DebuggerDisplayAttribute",
-                "System.Reflection.AssemblyMetadataAttribute",
-                "System.Runtime.CompilerServices.CompilerGeneratedAttribute",
-                "System.Runtime.CompilerServices.InternalsVisibleToAttribute",
-                "System.Runtime.CompilerServices.IsReadOnlyAttribute",
-                "System.Runtime.CompilerServices.NullableAttribute",
-                "System.Runtime.CompilerServices.NullableContextAttribute",
-                "System.Runtime.CompilerServices.RefSafetyRulesAttribute",
-                "System.Runtime.Versioning.TargetFrameworkAttribute",
-            ],
-
-            TreatRecordsAsClasses = false,
-
-            // D20: Blazor components are the studio's UI, not API anyone calls; _Imports is the @using list.
-            ExcludeTypes = assembly.GetExportedTypes()
-                .Where(static type => typeof(IComponent).IsAssignableFrom(type) || type.Name == "_Imports")
-                .ToArray(),
-        };
-
-        return assembly.GeneratePublicApi(options);
-    }
-
-    private static string[] Exported(System.Reflection.Assembly assembly) =>
-    [
-        .. assembly.GetExportedTypes()
-            .Where(static type => !typeof(IComponent).IsAssignableFrom(type) && type.Name != "_Imports")
-            .Select(static type => type.FullName!)
-            .Order(StringComparer.Ordinal),
-    ];
 }

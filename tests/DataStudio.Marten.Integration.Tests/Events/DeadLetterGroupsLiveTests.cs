@@ -292,7 +292,7 @@ public sealed class DeadLetterGroupsFixture(PostgresFixture postgres) : IAsyncLi
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddSingleton<IDocumentStore>(Store);
         services.AddSingleton<IAuthorizationService>(Policy);
         services.AddSingleton(new DeadLetterGroupCache(groupClock, TimeSpan.FromSeconds(5)) { LettersGrouped = lettersGrouped });

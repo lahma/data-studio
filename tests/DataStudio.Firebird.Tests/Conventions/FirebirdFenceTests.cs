@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Reflection.Emit;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text;
@@ -46,12 +45,6 @@ public class FirebirdFenceTests
 
     /// <summary>The types a read goes through, which only the builder folder and the source registry may name.</summary>
     private static readonly Type[] ReadTypes = [typeof(FbConnection), typeof(FbCommand), typeof(FbTransaction)];
-
-    private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Select(static field => (OpCode) field.GetValue(null)!)
-        .GroupBy(static code => code.Value)
-        .ToDictionary(static group => group.Key, static group => group.First());
 
     private static bool IsForbidden(string name) => Forbidden.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
@@ -138,7 +131,7 @@ public class FirebirdFenceTests
         string[] offenders =
         [
             .. typeof(FirebirdOptions).Assembly.GetTypes()
-                .Where(static type => Outermost(type) != typeof(FirebirdSourceRegistry) && !InBuilderFolder(Outermost(type)))
+                .Where(static type => IlCode.Outermost(type) != typeof(FirebirdSourceRegistry) && !InBuilderFolder(IlCode.Outermost(type)))
                 .SelectMany(NamedReadTypes)
                 .Distinct()
                 .Order(StringComparer.Ordinal),
@@ -170,12 +163,10 @@ public class FirebirdFenceTests
 
     private static bool InBuilderFolder(Type type) => type.Namespace == typeof(FirebirdReader).Namespace;
 
-    private static Type Outermost(Type type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
-
     /// <summary>The names of the provider's read types that <paramref name="type" /> or a type nested in it names.</summary>
     private static IEnumerable<string> NamedIn(Type type) =>
         typeof(FirebirdOptions).Assembly.GetTypes()
-            .Where(x => Outermost(x) == type)
+            .Where(x => IlCode.Outermost(x) == type)
             .SelectMany(NamedReadTypes)
             .Select(static x => x[(x.LastIndexOf(' ') + 1)..])
             .Distinct();
@@ -201,54 +192,21 @@ public class FirebirdFenceTests
 
             if (method.GetMethodBody() is { } body)
             {
-                named = named.Concat(body.LocalVariables.Select(static x => x.LocalType)).Concat(NamedInBody(method, body));
+                named = named.Concat(body.LocalVariables.Select(static x => x.LocalType)).Concat(NamedInBody(method));
             }
         }
 
         return named.SelectMany(Expand)
             .Where(static x => ReadTypes.Contains(x))
-            .Select(x => Outermost(type).Name + " names " + x.Name)
+            .Select(x => IlCode.Outermost(type).Name + " names " + x.Name)
             .Distinct();
     }
 
     /// <summary>Every type the instructions of a body name, directly or as part of a member.</summary>
-    private static IEnumerable<Type?> NamedInBody(MethodBase method, MethodBody body)
-    {
-        byte[] il = body.GetILAsByteArray()!;
-        Type[]? typeArguments = method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null;
-        Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
-        int position = 0;
-
-        while (position < il.Length)
-        {
-            short value = il[position] == 0xFE && position + 1 < il.Length
-                ? unchecked((short) (0xFE00 | il[++position]))
-                : il[position];
-            position++;
-
-            OpCode code = ByValue[value];
-
-            if (code.OperandType is OperandType.InlineMethod or OperandType.InlineField or OperandType.InlineType or OperandType.InlineTok)
-            {
-                MemberInfo member = method.Module.ResolveMember(BitConverter.ToInt32(il, position), typeArguments, methodArguments)!;
-
-                foreach (Type? part in Parts(member))
-                {
-                    yield return part;
-                }
-            }
-
-            position += code.OperandType switch
-            {
-                OperandType.InlineNone => 0,
-                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                OperandType.InlineVar => 2,
-                OperandType.InlineI8 or OperandType.InlineR => 8,
-                OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                _ => 4,
-            };
-        }
-    }
+    private static IEnumerable<Type?> NamedInBody(MethodBase method) =>
+        IlCode.Instructions(method)
+            .Where(static x => IlCode.NamesAMember(x.Code))
+            .SelectMany(x => Parts(IlCode.MemberAt(method, x.Operand) ?? throw new InvalidOperationException($"{method.Name}: {x.Code.Name} 0x{x.Operand:x8} could not be resolved.")));
 
     private static IEnumerable<Type?> Parts(MemberInfo member) => member switch
     {

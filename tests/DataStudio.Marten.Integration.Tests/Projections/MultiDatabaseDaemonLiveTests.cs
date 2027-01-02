@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
 using DataStudio.Marten.Services;
@@ -104,7 +103,7 @@ public class MultiDatabaseDaemonLiveTests(PostgresFixture postgres) : IAsyncLife
 
         // What a Blazor circuit supplies and a generic host does not.
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, AnonymousAuthenticationStateProvider>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         builder.Services.AddDataStudio().AddMarten(options => options.Capabilities = MartenCapabilities.All());
 
         host = builder.Build();
@@ -288,7 +287,7 @@ public class MultiDatabaseDaemonLiveTests(PostgresFixture postgres) : IAsyncLife
         services.AddSingleton(host!.Services.GetRequiredService<MartenCoordinator>());
         services.AddSingleton(cache);
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, AnonymousAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         services.AddDataStudio().AddMarten(static options => options.DiscoverTenantIds = false);
 
         await using ServiceProvider studio = services.BuildServiceProvider();
@@ -401,12 +400,5 @@ public class MultiDatabaseDaemonLiveTests(PostgresFixture postgres) : IAsyncLife
             connection);
 
         await command.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    /// <summary>Who a generic host's circuit belongs to: nobody.</summary>
-    private sealed class AnonymousAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

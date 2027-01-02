@@ -396,12 +396,6 @@ internal static class GuardIl
     internal const BindingFlags Declared =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-    private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Select(static field => (OpCode) field.GetValue(null)!)
-        .GroupBy(static code => code.Value)
-        .ToDictionary(static group => group.Key, static group => group.First());
-
     /// <summary>Every method of a type with a body, the compiler's nested helpers (a lambda's holder) included.</summary>
     internal static IEnumerable<MethodBase> MethodsOf(Type type) =>
         new[] { type }
@@ -432,38 +426,10 @@ internal static class GuardIl
         }
     }
 
-    private static IEnumerable<(OpCode Code, MemberInfo Member)> Operands(MethodBase method)
-    {
-        byte[] il = method.GetMethodBody()!.GetILAsByteArray()!;
-        Type[]? typeArguments = method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null;
-        Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
-        int position = 0;
-
-        while (position < il.Length)
-        {
-            short value = il[position] == 0xFE && position + 1 < il.Length
-                ? unchecked((short) (0xFE00 | il[++position]))
-                : il[position];
-            position++;
-
-            OpCode code = ByValue[value];
-
-            if (code.OperandType is OperandType.InlineMethod or OperandType.InlineField or OperandType.InlineType or OperandType.InlineTok)
-            {
-                yield return (code, method.Module.ResolveMember(BitConverter.ToInt32(il, position), typeArguments, methodArguments)!);
-            }
-
-            position += code.OperandType switch
-            {
-                OperandType.InlineNone => 0,
-                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                OperandType.InlineVar => 2,
-                OperandType.InlineI8 or OperandType.InlineR => 8,
-                OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                _ => 4,
-            };
-        }
-    }
+    private static IEnumerable<(OpCode Code, MemberInfo Member)> Operands(MethodBase method) =>
+        IlCode.Instructions(method)
+            .Where(static x => IlCode.NamesAMember(x.Code))
+            .Select(x => (x.Code, IlCode.MemberAt(method, x.Operand) ?? throw new InvalidOperationException($"{method.Name}: {x.Code.Name} 0x{x.Operand:x8} could not be resolved.")));
 
     private static IEnumerable<Type> TypesOf(MemberInfo member) => member switch
     {

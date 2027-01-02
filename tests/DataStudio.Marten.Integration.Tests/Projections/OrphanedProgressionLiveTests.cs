@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Internal.Sql;
@@ -201,7 +200,7 @@ public class OrphanedProgressionLiveTests(PostgresFixture postgres) : IAsyncLife
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, AnonymousAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         services.AddMarten(options => Configure(options, projectionName, version, gate));
         services.AddDataStudio().AddMarten();
 
@@ -243,12 +242,5 @@ public class OrphanedProgressionLiveTests(PostgresFixture postgres) : IAsyncLife
         private static StudioScope Scope => new(MartenStoreRegistry.DefaultStoreKey, string.Empty, null);
 
         public ValueTask DisposeAsync() => provider.DisposeAsync();
-    }
-
-    /// <summary>Who a container-only studio's circuit belongs to: nobody.</summary>
-    private sealed class AnonymousAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

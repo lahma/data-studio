@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Marten.Services;
@@ -111,7 +110,7 @@ internal sealed class EventHealthHost : IAsyncDisposable
         });
 
         collection.AddAuthorization();
-        collection.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        collection.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         collection.AddSingleton<IHostEnvironment>(new LiveEnvironment());
 
         collection.AddMarten(options =>
@@ -181,12 +180,6 @@ internal sealed class EventHealthHost : IAsyncDisposable
     {
         await Store.DisposeAsync();
         await provider.DisposeAsync();
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
     private sealed class LiveEnvironment : IHostEnvironment

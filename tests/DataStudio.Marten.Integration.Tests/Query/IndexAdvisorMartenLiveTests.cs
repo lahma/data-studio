@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Internal.Sql;
@@ -154,7 +153,7 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
 
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("ops"));
         services.AddMarten(options =>
         {
             options.Connection(connectionString);
@@ -222,7 +221,7 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
 
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("ops"));
         services.AddMarten(options =>
         {
             options.Connection(fixture.ConnectionString);
@@ -439,11 +438,5 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
         plain.Error.Should().BeNull();
         plain.Advice!.Verdicts.Should().ContainSingle().Which.Verdict.Level.Should().Be(IndexVerdictLevel.Red);
         plain.Advice.Verdicts.Single().Verdict.Reason.Should().Contain("does not serve");
-    }
-
-    private sealed class SignedIn : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "ops")], "test"))));
     }
 }

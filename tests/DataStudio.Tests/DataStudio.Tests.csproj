@@ -10,6 +10,7 @@
     <IsTestProject>true</IsTestProject>
     <!-- The linked SourceScanner.cs documents itself with crefs to the Marten suite's tests (CS1574), which this project does not compile. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
+    <SharedTestFiles>Baseline;ComposedRailAssertions;LogEventScan;RepositoryRoot;SourceScanner;SuiteCultureTests;PublicSurface</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -32,16 +33,6 @@
     <ProjectReference Include="../../src/DataStudio/DataStudio.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka/DataStudio.Kafka.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="../DataStudio.Marten.Tests/Support/ComposedRailAssertions.cs" Link="Support/Linked/ComposedRailAssertions.cs" />
-    <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SourceScanner.cs" Link="Support/Linked/SourceScanner.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/LogEventScan.cs" Link="Support/Linked/LogEventScan.cs" />
   </ItemGroup>
 
 </Project>

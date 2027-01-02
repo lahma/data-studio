@@ -1,5 +1,3 @@
-using System.Security.Claims;
-
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Internal.Sql;
@@ -82,7 +80,7 @@ public class ParkedIdentitiesFirstSingleTenantLiveTests(PostgresFixture postgres
             .AddAsyncDaemon(DaemonMode.Solo);
 
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         builder.Services.AddDataStudio().AddMarten(options => options.Capabilities = MartenCapabilities.All());
 
         host = builder.Build();
@@ -154,11 +152,5 @@ public class ParkedIdentitiesFirstSingleTenantLiveTests(PostgresFixture postgres
 
         // Pinned or not, it is the same row.
         (await ReadAsync(service => service.ListAsync(everyone, new ParkedIdentityQuery { ProjectionName = Projection }, Token))).Rows.Should().ContainSingle();
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

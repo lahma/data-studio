@@ -1,31 +1,25 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace DataStudio.Marten.Integration.Tests;
+namespace DataStudio;
 
 /// <summary>
-/// Whether there is a Docker daemon to run containers on — and what to do when there is not.
+/// Whether there is a Docker daemon to run containers on - and what to do when there is not: D19's rule,
+/// applied to Docker.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The rule is asymmetric on purpose, and it is the same one D19 states for Playwright browsers.
-/// <b>Locally</b>, a developer without Docker running gets a skip whose reason says exactly that, because
-/// failing their whole run for a tool they may not have started is hostile. <b>On CI</b>, a missing Docker
-/// daemon is a build failure, because a suite that quietly did not run and reported green is worse than
-/// one that failed: AGENTS.md says so in as many words.
-/// </para>
-/// <para>
-/// The probe is <c>docker info</c> in a child process rather than a Docker API call: it answers the exact
-/// question ("is there a daemon that will talk to me"), it needs no package, and it cannot be fooled by a
-/// CLI that is installed while the engine is stopped. It runs once per process and the answer is cached.
-/// </para>
+/// <b>Locally</b>, no Docker is a skip whose reason says so; <b>on CI</b> it is a failure, because a suite that quietly
+/// did not run and reported green is worse than one that failed. The probe is <c>docker info</c> in a child process,
+/// once per process.
 /// </remarks>
 public static class DockerAvailability
 {
+    private static readonly string Suite = typeof(DockerAvailability).Assembly.GetName().Name!;
+
     /// <summary>The skip reason, which names the thing to do about it.</summary>
-    public const string SkipReason =
+    public static string SkipReason { get; } =
         "Docker is not available. Start Docker Desktop (or the daemon) so that `docker info` succeeds, then " +
-        "run `dotnet test tests/DataStudio.Marten.Integration.Tests` again.";
+        $"run `dotnet test tests/{Suite}` again.";
 
     private static readonly Lazy<bool> Probe = new(DockerInfoSucceeds, LazyThreadSafetyMode.ExecutionAndPublication);
 
@@ -33,10 +27,7 @@ public static class DockerAvailability
     public static bool OnContinuousIntegration =>
         string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Whether the Docker-backed tests should run. Always <see langword="true"/> on CI: there, a missing
-    /// daemon is <see cref="ThrowIfMissingOnContinuousIntegration"/>'s problem, not a reason to skip.
-    /// </summary>
+    /// <summary>Whether the Docker-backed tests should run: always on CI, where a missing daemon is a failure instead.</summary>
     public static bool IsAvailable => OnContinuousIntegration || Probe.Value;
 
     /// <summary>Fails loudly when CI has no Docker, so that no run can be green without having run.</summary>
@@ -45,9 +36,8 @@ public static class DockerAvailability
         if (OnContinuousIntegration && !Probe.Value)
         {
             throw new InvalidOperationException(
-                "This run is on GitHub Actions and `docker info` failed, so the integration suite cannot " +
-                "start its Postgres container. A skipped Docker suite reported as a pass is worse than a " +
-                "failure, so this is a failure.");
+                $"This run is on GitHub Actions and `docker info` failed, so {Suite} cannot start its containers. " +
+                "A skipped Docker suite reported as a pass is worse than a failure, so this is a failure.");
         }
     }
 
@@ -70,10 +60,15 @@ public static class DockerAvailability
                 return false;
             }
 
+            // Drained, so a chatty daemon cannot fill a pipe and hang the probe.
+            process.OutputDataReceived += static (_, _) => { };
+            process.ErrorDataReceived += static (_, _) => { };
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+
             if (!process.WaitForExit(TimeSpan.FromSeconds(30)))
             {
-                // Our own child, stopped by handle. Never by image name: this machine runs several agent
-                // sessions at once and an image-wide sweep would kill somebody else's container work.
+                // Our own child, stopped by handle - never by image name.
                 try
                 {
                     process.Kill(entireProcessTree: true);

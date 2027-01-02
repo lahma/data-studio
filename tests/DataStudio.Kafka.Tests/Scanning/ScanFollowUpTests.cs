@@ -8,7 +8,6 @@ using DataStudio.Kafka.Core.Predicates;
 using DataStudio.Kafka.Core.Redaction;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 

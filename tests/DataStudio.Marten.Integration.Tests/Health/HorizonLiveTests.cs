@@ -954,7 +954,7 @@ public class HorizonLiveTests(PostgresFixture postgres)
     [PostgresFact]
     public async Task The_horizon_reads_lock_nothing_beyond_the_catalog_and_create_nothing()
     {
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
         await using HealthLiveHost host = await HealthLiveHost.CreateAsync(
             postgres,
             "h9_no_lock",
@@ -967,7 +967,7 @@ public class HorizonLiveTests(PostgresFixture postgres)
             await create.ExecuteNonQueryAsync(Token);
         }
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, host.Schema, host.Schema + "_events");
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, host.Schema, host.Schema + "_events");
 
         HealthReport report = await host.ReportAsync();
 
@@ -980,6 +980,6 @@ public class HorizonLiveTests(PostgresFixture postgres)
         probe.Locks.Select(static x => x.Statement).Distinct(StringComparer.Ordinal).Should().Contain(ours, "every horizon statement ran under the probe");
         probe.BeyondCatalogReads.Where(x => ours.Contains(x.Statement)).Should().BeEmpty();
 
-        (await HealthSweepProbe.SnapshotAsync(postgres, host.Schema, host.Schema + "_events")).Should().BeEquivalentTo(before);
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, host.Schema, host.Schema + "_events")).Should().BeEquivalentTo(before);
     }
 }

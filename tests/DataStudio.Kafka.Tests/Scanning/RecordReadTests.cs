@@ -6,7 +6,6 @@ using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Core.Windows;
 using DataStudio.Kafka.Tests.Contract;
-using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 

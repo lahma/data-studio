@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
@@ -46,7 +45,7 @@ public class ConnectionDaemonLiveTests(PostgresFixture postgres)
             .AddAsyncDaemon(mode);
 
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, Operator>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("operator"));
         builder.Services.AddDataStudio().AddMarten(static options => options.Capabilities = MartenCapabilities.All());
 
         IHost host = builder.Build();
@@ -319,11 +318,5 @@ public class ConnectionDaemonLiveTests(PostgresFixture postgres)
         {
             await host.StopAsync(CancellationToken.None);
         }
-    }
-
-    private sealed class Operator : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "operator")], "test"))));
     }
 }

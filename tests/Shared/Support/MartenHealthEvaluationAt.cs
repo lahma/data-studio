@@ -2,7 +2,7 @@ using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 
-namespace DataStudio.Marten.Tests;
+namespace DataStudio.Marten;
 
 /// <summary>
 /// An evaluation at a moment, for a unit test of a check, in the Marten module's words: C# 14 static extension members, so that the tests keep

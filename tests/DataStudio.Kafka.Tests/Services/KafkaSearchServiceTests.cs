@@ -82,7 +82,7 @@ public class KafkaSearchServiceTests
         StudioActionLogEntry entry = rig.Ring.Should().ContainSingle().Which;
         entry.Outcome.Should().Be(StudioActionOutcome.Refused);
         entry.Message.Should().Be(KafkaText.RefusedEntry, "the entry says nothing about why");
-        rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9603);
+        rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9603).Which.Message.Should().EndWith("topic secret.v1 by policy kafka-topics");
     }
 
     [Fact]

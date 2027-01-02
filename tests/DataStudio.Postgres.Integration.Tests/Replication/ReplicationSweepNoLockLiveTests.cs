@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
-using DataStudio.Postgres.Integration.Tests.Health;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
@@ -26,7 +25,7 @@ public class ReplicationSweepNoLockLiveTests(PostgresFixture postgres)
         CancellationToken token = TestContext.Current.CancellationToken;
 
         await postgres.CreateSchemaAsync(Schema, token);
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
 
         await using StudioHost host = StudioHost.Create(
             services => services
@@ -35,7 +34,7 @@ public class ReplicationSweepNoLockLiveTests(PostgresFixture postgres)
                 .AddSingleton(HealthCheckRegistry.ForTypes([typeof(ArchiverFailingCheck), typeof(StandbyLagCheck), typeof(RequestedCheckpointsCheck)])),
             options => options.BrowsableSchemas.Add(Schema));
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, Schema);
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, Schema);
 
         HealthReport report = await host.CircuitAsync("admin", services => services.GetRequiredService<IHealthService>().GetReportAsync(Scope, HealthReportRequest.Regular, token));
 
@@ -45,6 +44,6 @@ public class ReplicationSweepNoLockLiveTests(PostgresFixture postgres)
         probe.BeyondCatalogReads.Should().BeEmpty(
             "pg_stat_archiver, pg_stat_replication, pg_stat_checkpointer, pg_stat_wal and pg_settings lock nothing they list");
 
-        (await HealthSweepProbe.SnapshotAsync(postgres, Schema)).Should().BeEquivalentTo(before, "a sweep never runs DDL");
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, Schema)).Should().BeEquivalentTo(before, "a sweep never runs DDL");
     }
 }

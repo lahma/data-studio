@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Security.Claims;
 using DataStudio.Database.Services;
-using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Sample.Marten.Domain;
@@ -138,7 +136,7 @@ public partial class MediumDataSetLiveTests
         string schema = fixture.Marten.Schema;
         string[] schemas = [schema, schema + "_events"];
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(fixture.Postgres, schemas);
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(fixture.Postgres.OpenAsync, schemas);
         before.Should().Contain("schema:" + schema, "the generated set lives here");
 
         // The time and the count: the fixture's own container, which has no statement observer.
@@ -201,7 +199,7 @@ public partial class MediumDataSetLiveTests
             "a regular sweep neither runs into statement_timeout nor multiplies its statements over this set");
 
         // The locks: a second container over the same schemas, with the probe watching every statement's session.
-        HealthSweepProbe probe = new(fixture.Postgres);
+        HealthSweepProbe probe = new(fixture.Postgres.OpenAsync);
         HealthSweep probed;
 
         await using (ServiceProvider probing = ProbedStudio(probe, schema))
@@ -246,7 +244,7 @@ public partial class MediumDataSetLiveTests
         probe.Locks.Should().NotContain(x => x.Schema == schema && x.Relation != null && x.Relation.Contains("mt_doc_", StringComparison.Ordinal),
             "no check reads the generated documents' tables");
 
-        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(fixture.Postgres, schemas);
+        IReadOnlySet<string> after = await HealthSweepProbe.SnapshotAsync(fixture.Postgres.OpenAsync, schemas);
         after.Should().BeEquivalentTo(before, "two sweeps over the set created, dropped and altered nothing");
     }
 
@@ -304,7 +302,7 @@ public partial class MediumDataSetLiveTests
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, NobodyInParticular>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
 
         string connectionString = fixture.Postgres.ConnectionString;
 
@@ -319,13 +317,6 @@ public partial class MediumDataSetLiveTests
         services.AddSingleton<IHealthStatementObserver>(probe);
 
         return services.BuildServiceProvider();
-    }
-
-    /// <summary>No policy is configured, so the visitor is never asked about; the container needs one to build.</summary>
-    private sealed class NobodyInParticular : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }
 

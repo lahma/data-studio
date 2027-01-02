@@ -144,14 +144,14 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
    database withholds itself.
    Waits are always wait-on-condition, **never `Task.Delay`**. A bUnit condition wait (`WaitForAssertion`, `WaitForState`, `WaitForElement`) that
    names no timeout waits ten seconds, not bUnit's one: on a shared machine one second is a timing assertion in effect, and a correct render that
-   came back late failed at exactly 1 s. `BunitConventionTests` sets the default in a module initializer, is linked into every project that
+   came back late failed at exactly 1 s. `BunitConventionTests` sets the default in a module initializer, is compiled into every project that
    references bUnit, and fails on a project that does not compile it and on any other file that sets the default; a test that means to prove
    something happens quickly passes its own timeout and says why. An interaction is awaited (`await button.ClickAsync()`): bUnit's `Click()` and
    `Change()` only queue the event while a render or a load still runs on another thread, and a lookup in the next line then sees the page before
    it, so `BunitConventionTests` fails on a call of any synchronous one. A test that holds the handler open keeps the task, waits for what the click opens,
    and awaits the task once it has released the handler. While something redraws the page on its own, such as a run in flight, the lookup and the event
    are one step: `await page.InvokeAsync(() => page.Find(…).ClickAsync())`. A test that holds a gate shut awaits it through `Bounded()`
-   (`TestBounds`, one copy per fast suite); `NoUnboundedGateAwaitTests` fails on an unbounded await of a gate in the Marten and Kafka
+   (`TestBounds`); `NoUnboundedGateAwaitTests` fails on an unbounded await of a gate in the Marten and Kafka
    fast suites (`KafkaNoUnboundedGateAwaitTests`), and CI runs the fast suites and the live Firebird one with a ten-minute blame-hang
    timeout, so a hang fails with a dump naming the test.
    The Playwright scenarios live in `Browser/`
@@ -161,7 +161,7 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
 
 ## The fast suites run in fi-FI
 
-The nine fast suites run in `fi-FI`, wherever they run: `SuiteCultureTests`, linked into all nine, makes it the process's default
+The nine fast suites run in `fi-FI`, wherever they run: `SuiteCultureTests`, compiled into all nine, makes it the process's default
 culture from a module initializer before the first test, under `dotnet test`, the Fallout `Test` target and an IDE alike. A process default
 and not xunit's `culture` setting, because that reaches only the test's own flow, and a `TestServer` request runs on a thread that does
 not carry it, so a page's prerendered markup and the shell's golden files would still render in the machine's culture. The culture is

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Tenancy;
 using DataStudio.Postgres.Internal.Sql;
@@ -404,7 +403,7 @@ public class ReadPathNoDdlLiveTests(PostgresFixture fixture)
 
             services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
             services.AddAuthorization();
-            services.AddSingleton<AuthenticationStateProvider, SignedInProvider>();
+            services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
             services.AddMarten(options =>
             {
@@ -520,14 +519,6 @@ public class ReadPathNoDdlLiveTests(PostgresFixture fixture)
             options.Events.AddEventType<LedgerOpened>();
             options.Events.AddEventType<LedgerCredited>();
         }
-    }
-
-    /// <summary>Somebody is signed in; who they are is not what these tests are about.</summary>
-    private sealed class SignedInProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }
 

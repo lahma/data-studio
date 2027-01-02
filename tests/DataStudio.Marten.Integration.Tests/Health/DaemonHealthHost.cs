@@ -231,7 +231,7 @@ internal sealed class DaemonHealthHost : IAsyncDisposable
         }
 
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         builder.Services.AddDataStudio().AddMarten(options =>
         {
             options.Capabilities = MartenCapabilities.All();
@@ -411,12 +411,6 @@ internal sealed class DaemonHealthHost : IAsyncDisposable
         {
             host.Dispose();
         }
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
     /// <summary>An authorization service whose write policy refuses everyone and whose every other policy passes.</summary>

@@ -10,6 +10,7 @@
     <IsTestProject>true</IsTestProject>
     <!-- Selects the conditional Npgsql PackageVersion row in Directory.Packages.props, as DataStudio.Postgres.csproj does. -->
     <DataStudioPostgresPinsNpgsql>true</DataStudioPostgresPinsNpgsql>
+    <SharedTestFiles>PostgresHealthEvaluationAt;RepositoryRoot;TestAuthenticationStateProvider;Visitors;DockerAvailability;HealthLiveTestAttributes;HealthSweepProbe;PostgresFact</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -39,9 +40,7 @@
   <!-- Two of the fast suite's test doubles, compiled in rather than copied, as tests/DataStudio.Postgres.Tests does: each one
        names only the Postgres module's and ASP.NET Core's types. -->
   <ItemGroup>
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
     <Compile Include="../DataStudio.Postgres.Tests/Statements/PlanParity.cs" Link="Support/Linked/PlanParity.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
   </ItemGroup>
 
   <!-- The browser harness every suite shares (tests/Shared/Browser/): compiled in, as src/Shared/ is into the packages. -->

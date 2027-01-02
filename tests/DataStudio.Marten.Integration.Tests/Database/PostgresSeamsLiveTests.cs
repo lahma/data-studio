@@ -1,9 +1,7 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Marten.Integration.Tests.Browser;
-using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Postgres;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
@@ -133,7 +131,7 @@ public class PostgresSeamsLiveTests(PostgresFixture postgres)
         ServiceCollection services = new();
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         services.AddSingleton(NpgsqlDataSource.Create(connectionString));
         services.AddDataStudio().AddPostgres(options =>
         {
@@ -187,11 +185,5 @@ public class PostgresSeamsLiveTests(PostgresFixture postgres)
         await command.ExecuteNonQueryAsync(Token);
 
         return connectionString;
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

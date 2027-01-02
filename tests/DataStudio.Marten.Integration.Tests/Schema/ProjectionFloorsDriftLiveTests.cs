@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Postgres.Internal.Sql;
@@ -41,7 +40,7 @@ public class ProjectionFloorsDriftLiveTests(PostgresFixture postgres)
         var services = new ServiceCollection();
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddMarten(options =>
         {
             options.Connection(postgres.ConnectionString);
@@ -100,13 +99,5 @@ public class ProjectionFloorsDriftLiveTests(PostgresFixture postgres)
 
         await using var command = new NpgsqlCommand("drop table if exists " + SqlIdentifier.Qualify(Schema, FloorsTable), connection);
         await command.ExecuteNonQueryAsync(Token);
-    }
-
-    /// <summary>Somebody is signed in.</summary>
-    private sealed class SignedIn : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }

@@ -1,5 +1,3 @@
-
-using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using DataStudio.Database.Services;

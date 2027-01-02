@@ -1,6 +1,5 @@
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Tests.Support;
 
 namespace DataStudio.Kafka.Tests.Scanning;
 

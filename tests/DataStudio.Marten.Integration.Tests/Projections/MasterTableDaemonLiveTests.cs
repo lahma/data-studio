@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Projections;
@@ -86,7 +85,7 @@ public class MasterTableDaemonLiveTests(PostgresFixture postgres) : IAsyncLifeti
             .AddAsyncDaemon(DaemonMode.Solo);
 
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, AnonymousVisitor>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         builder.Services.AddDataStudio().AddMarten(static options => options.Capabilities = MartenCapabilities.All());
 
         host = builder.Build();
@@ -166,12 +165,5 @@ public class MasterTableDaemonLiveTests(PostgresFixture postgres) : IAsyncLifeti
 
         view.Daemon.Hosting.Should().Be(DaemonHostingState.Hosted);
         view.Daemon.IsExternallyManaged.Should().BeFalse("nothing external runs these projections; this process does");
-    }
-
-    /// <summary>Who a generic host's circuit belongs to: nobody.</summary>
-    private sealed class AnonymousVisitor : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

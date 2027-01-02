@@ -3,42 +3,16 @@ using System.Text.RegularExpressions;
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// UX3-DETAIL-STORE: the detail pages' section (D55), appended last (D26). A section re-declares by source order, so a class it declares that an earlier rule
+/// UX3-DETAIL-STORE: the detail pages' section (D55). A section re-declares by source order, so a class it declares that an earlier rule
 /// already owns is changed by it everywhere.
 /// </summary>
 public partial class StylesheetTests
 {
     private const string Ux3DetailStoreHeader = "UX3-DETAIL-STORE: the Stream, Time travel and Document pages are detail pages (D55)";
 
-    private static string Ux3DetailStoreSection()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        int start = css.IndexOf("/* ===== " + Ux3DetailStoreHeader, StringComparison.Ordinal);
-        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
+    private static string Ux3DetailStoreSection() => SectionOf(Ux3DetailStoreHeader);
 
-        int next = css.IndexOf("\n/* =====", start + 10, StringComparison.Ordinal);
-        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
-        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
-
-        return CommentExpression().Replace(section, string.Empty);
-    }
-
-    private static string BeforeUx3DetailStore()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        return CommentExpression().Replace(css[..css.IndexOf("/* ===== " + Ux3DetailStoreHeader, StringComparison.Ordinal)], string.Empty);
-    }
-
-    [Fact]
-    public void The_UX3_DETAIL_STORE_section_is_appended_once_after_UX3_JSON_PREVIEW()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-
-        css.IndexOf("/* ===== " + Ux3DetailStoreHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(
-            css.IndexOf("/* ===== " + Ux3JsonPreviewHeader + " ===== */", StringComparison.Ordinal),
-            "D26: a section is appended, so a later one wins by source order");
-        css.Split("/* ===== " + Ux3DetailStoreHeader, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
-    }
+    private static string BeforeUx3DetailStore() => BeforeSection(Ux3DetailStoreHeader);
 
     [Fact]
     public void Every_class_in_the_detail_section_is_prefixed_and_new_and_no_colour_is_a_literal()

@@ -24,7 +24,8 @@ public class ShellGoldenTests
 
     private static WebApplication CreateApp(Action<MartenOptions>? configure = null)
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder();
+        // The environment badge is in the golden text, and DOTNET_ENVIRONMENT may be set on a developer's machine.
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseTestServer();
         builder.Services.AddMarten(static options => options.Connection(ConnectionString));
         builder.Services.AddDataStudio().AddMarten(configure);

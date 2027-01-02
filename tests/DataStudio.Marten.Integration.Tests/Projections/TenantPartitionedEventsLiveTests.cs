@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
@@ -381,7 +380,7 @@ public class TenantPartitionedEventsLiveTests(PostgresFixture postgres) : IAsync
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, AnonymousAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
 
         services.AddMarten(options =>
         {
@@ -473,12 +472,5 @@ public class TenantPartitionedEventsLiveTests(PostgresFixture postgres) : IAsync
         object? value = await command.ExecuteScalarAsync(Token);
 
         return Convert.ToInt64(value, CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>Who a container-only studio's circuit belongs to: nobody.</summary>
-    private sealed class AnonymousAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

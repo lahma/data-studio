@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Query;
@@ -198,7 +197,7 @@ internal sealed class LinqQueryHarness : IAsyncDisposable
                          && resource.Capability == nameof(StudioCapability.RunLinqQueries));
             }));
         });
-        services.AddSingleton<AuthenticationStateProvider, SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("ops"));
 
         services.AddMarten(options =>
         {
@@ -281,11 +280,5 @@ internal sealed class LinqQueryHarness : IAsyncDisposable
     {
         scope.Dispose();
         await provider.DisposeAsync();
-    }
-
-    private sealed class SignedIn : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "ops")], "test"))));
     }
 }

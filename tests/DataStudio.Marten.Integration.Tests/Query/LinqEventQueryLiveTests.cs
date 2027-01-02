@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Query;
@@ -77,7 +76,7 @@ internal sealed class LinqEventHarness : IAsyncDisposable
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization(static options => options.AddPolicy(AcmeOnlyPolicy, static policy => policy.RequireAssertion(
             static context => context.Resource is MartenStoreResource { TenantId: Acme })));
-        services.AddSingleton<AuthenticationStateProvider, SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("ops"));
 
         services.AddMarten(options =>
         {
@@ -134,12 +133,6 @@ internal sealed class LinqEventHarness : IAsyncDisposable
     {
         scope.Dispose();
         await provider.DisposeAsync();
-    }
-
-    private sealed class SignedIn : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "ops")], "test"))));
     }
 }
 

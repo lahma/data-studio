@@ -248,7 +248,7 @@ internal sealed class ConjoinedEventsFixture : IAsyncDisposable
 
         // A write policy that allows everything: a refusal here is never a policy's, and 9203 must not name it.
         services.AddAuthorization(static options => options.AddPolicy(WritePolicy, static policy => policy.RequireAssertion(static _ => true)));
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddSingleton(store);
 
         services.AddDataStudio().AddMarten(options =>

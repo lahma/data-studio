@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Integration.Tests.Browser;
@@ -165,14 +164,6 @@ public abstract class TableRowDemoFixture(PostgresFixture postgres) : IAsyncLife
         await drop.ExecuteNonQueryAsync();
     }
 
-    /// <summary>Somebody is signed in, by name, so the 9235 line has a user to name.</summary>
-    internal sealed class SignedIn : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "row-reader")], "test"))));
-    }
-
     private const string ExtraSql =
         """
         create role {role} nologin;
@@ -216,7 +207,7 @@ internal sealed class RowsHost(ServiceProvider provider) : IAsyncDisposable
         });
 
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, TableRowDemoFixture.SignedIn>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("row-reader"));
 
         services.AddMarten(options =>
         {

@@ -82,7 +82,7 @@ public sealed class PerTenantSkipFixture(PostgresFixture postgres) : IAsyncLifet
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.AddProvider(Logs));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddSingleton<IDocumentStore>(Store);
 
         // Both policies set and asked of a fake that allows everything until a reach test narrows it, and resets it.

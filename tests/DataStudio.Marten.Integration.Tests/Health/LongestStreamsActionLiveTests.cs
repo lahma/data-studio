@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Documents;
 using DataStudio.Postgres.Internal.Sql;
@@ -383,7 +382,7 @@ public class LongestStreamsActionLiveTests(PostgresFixture postgres)
             ServiceCollection services = new();
             services.AddLogging();
             services.AddAuthorization();
-            services.AddSingleton<AuthenticationStateProvider, Anonymous>();
+            services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
             services.AddSingleton<IDocumentStore>(store);
             services.AddSingleton<IAuthorizationService>(policy);
             services.AddDataStudio().AddMarten(options =>
@@ -467,11 +466,5 @@ public class LongestStreamsActionLiveTests(PostgresFixture postgres)
             await Store.DisposeAsync();
             await provider.DisposeAsync();
         }
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

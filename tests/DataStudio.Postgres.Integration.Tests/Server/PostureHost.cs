@@ -1,5 +1,3 @@
-using System.Security.Claims;
-
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -122,7 +120,7 @@ internal sealed class PostureHost : IAsyncDisposable
 
         collection.AddLogging();
         collection.AddAuthorization();
-        collection.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        collection.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         collection.AddSingleton(NpgsqlDataSource.Create(own.ConnectionString));
 
         if (environment is not null)
@@ -143,12 +141,6 @@ internal sealed class PostureHost : IAsyncDisposable
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<StudioSourceResolver>()
             .ResolveAsync(new StudioScope("default", "default", null), null, TestContext.Current.CancellationToken);
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 
     private sealed class Environment(string name) : IHostEnvironment

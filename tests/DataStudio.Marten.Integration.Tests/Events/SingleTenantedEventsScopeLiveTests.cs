@@ -79,7 +79,7 @@ public sealed class SingleTenantedEventsFixture(PostgresFixture postgres) : IAsy
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddSingleton<IDocumentStore>(Store);
         services.AddDataStudio().AddMarten(static options =>
         {

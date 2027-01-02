@@ -1,7 +1,6 @@
 using Npgsql;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 

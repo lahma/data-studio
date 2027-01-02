@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Reflection.Emit;
 
 using Confluent.Kafka;
 
@@ -43,8 +42,6 @@ public class ForbiddenConfluentCallsTests
         // The handlers the engine never sets (D37).
         "SetStatisticsHandler", "SetPartitionsAssignedHandler", "SetPartitionsRevokedHandler", "SetPartitionsLostHandler", "SetOffsetsCommittedHandler",
     };
-
-    private static readonly Dictionary<short, OpCode> OpCodesByValue = BuildOpCodes();
 
     [Fact]
     public void Kafka_Confluent_calls_no_forbidden_confluent_api()
@@ -212,21 +209,8 @@ public class ForbiddenConfluentCallsTests
         CalledMethodsOf(types, []).Where(static x => x.DeclaringType?.Assembly.GetName().Name == "Confluent.Kafka");
 
     /// <summary>Every method or constructor any type's methods reference; a token that cannot be resolved is added to <paramref name="unresolved" />.</summary>
-    private static IEnumerable<MethodBase> CalledMethodsOf(IEnumerable<Type> types, List<string> unresolved)
-    {
-        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
-        foreach (Type type in types)
-        {
-            foreach (MethodBase method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
-            {
-                foreach (MethodBase called in CalledMethods(method, unresolved))
-                {
-                    yield return called;
-                }
-            }
-        }
-    }
+    private static IEnumerable<MethodBase> CalledMethodsOf(IEnumerable<Type> types, List<string> unresolved) =>
+        IlCode.MethodsOf(types).SelectMany(x => IlCode.Calls(x, unresolved, namedByToken: true));
 
     /// <summary>The reflection entry points that could reach a method by a name the IL scan never sees.</summary>
     private static IEnumerable<string> ReflectionOffenders(IEnumerable<Type> types)
@@ -269,80 +253,6 @@ public class ForbiddenConfluentCallsTests
 
     private static string Name(Type type) =>
         type.IsGenericType ? type.Name + "<" + string.Join(", ", type.GetGenericArguments().Select(Name)) + ">" : type.Name;
-
-    private static IEnumerable<MethodBase> CalledMethods(MethodBase method, List<string> unresolved)
-    {
-        byte[]? il = method.GetMethodBody()?.GetILAsByteArray();
-
-        if (il is null)
-        {
-            yield break;
-        }
-
-        Type[]? typeArguments = method.DeclaringType is { IsGenericType: true } ? method.DeclaringType.GetGenericArguments() : null;
-        Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
-        int position = 0;
-
-        while (position < il.Length)
-        {
-            OpCode opCode = il[position] == 0xFE
-                ? OpCodesByValue[(short) (0xFE00 | il[position + 1])]
-                : OpCodesByValue[il[position]];
-            position += opCode.Size;
-
-            int operandSize = opCode.OperandType switch
-            {
-                OperandType.InlineNone => 0,
-                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                OperandType.InlineVar => 2,
-                OperandType.InlineI8 or OperandType.InlineR => 8,
-                OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                _ => 4,
-            };
-
-            bool isCall = opCode == OpCodes.Call || opCode == OpCodes.Callvirt || opCode == OpCodes.Newobj || opCode == OpCodes.Ldftn || opCode == OpCodes.Ldvirtftn;
-
-            if (isCall || opCode == OpCodes.Ldtoken)
-            {
-                MethodBase? resolved = null;
-                int token = BitConverter.ToInt32(il, position);
-
-                try
-                {
-                    // An ldtoken names a type, a field or a method; only a method is a call this fence cares about.
-                    resolved = isCall
-                        ? method.Module.ResolveMethod(token, typeArguments, methodArguments)
-                        : method.Module.ResolveMember(token, typeArguments, methodArguments) as MethodBase;
-                }
-                catch (ArgumentException)
-                {
-                    unresolved.Add(method.DeclaringType?.FullName + "." + method.Name + " token 0x" + token.ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
-                }
-
-                if (resolved is not null)
-                {
-                    yield return resolved;
-                }
-            }
-
-            position += operandSize;
-        }
-    }
-
-    private static Dictionary<short, OpCode> BuildOpCodes()
-    {
-        Dictionary<short, OpCode> result = [];
-
-        foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
-        {
-            if (field.GetValue(null) is OpCode opCode)
-            {
-                result[opCode.Value] = opCode;
-            }
-        }
-
-        return result;
-    }
 
     /// <summary>What the scan has to find. Never called.</summary>
     private static class Fixture

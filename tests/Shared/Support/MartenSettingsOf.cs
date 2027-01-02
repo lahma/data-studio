@@ -3,7 +3,7 @@ using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.Options;
 
-namespace DataStudio.Marten.Integration.Tests;
+namespace DataStudio.Marten;
 
 /// <summary>
 /// The Marten module's settings built by hand, for a test that has no container: the module's options over a default shell

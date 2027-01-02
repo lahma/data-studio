@@ -39,13 +39,13 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
     public async Task The_healthy_sample_store_with_a_running_daemon_is_quiet_and_the_sweep_locks_only_what_it_reads()
     {
         const string schema = "h2_daemon_quiet";
-        HealthSweepProbe probe = new(postgres);
+        HealthSweepProbe probe = new(postgres.OpenAsync);
 
         await using DaemonHealthHost host = await DaemonHealthHost.StartAsync(postgres, schema, observer: probe);
         await host.WaitForDaemonAsync();
         await WaitCaughtUpAsync(host, "DailySales:All", "ShipmentTracker:All");
 
-        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres, schema, host.EventSchema);
+        IReadOnlySet<string> before = await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, host.EventSchema);
 
         HealthSweep first = await host.SweepAsync();
         host.Advance(TimeSpan.FromMinutes(3));
@@ -76,7 +76,7 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
         probe.BeyondCatalogReads.Where(x => daemonStatements.Contains(x.Statement) && !IsAllowedRead(x, host.EventSchema)).Should()
             .BeEmpty("a daemon check reads the progression table, the sequence, one probe of mt_events and the parked identities, and locks nothing else");
 
-        (await HealthSweepProbe.SnapshotAsync(postgres, schema, host.EventSchema)).Should().BeEquivalentTo(before, "a sweep runs no DDL");
+        (await HealthSweepProbe.SnapshotAsync(postgres.OpenAsync, schema, host.EventSchema)).Should().BeEquivalentTo(before, "a sweep runs no DDL");
         host.Logs.WarningsOrWorse.Should().BeEmpty("a healthy store and its expected states log at Debug at most");
     }
 

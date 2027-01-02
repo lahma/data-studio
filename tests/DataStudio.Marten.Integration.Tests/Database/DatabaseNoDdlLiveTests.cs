@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using Marten;
@@ -101,7 +100,7 @@ public class DatabaseNoDdlLiveTests(PostgresFixture fixture)
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedInProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         services.AddMarten(options =>
         {
@@ -180,13 +179,5 @@ public class DatabaseNoDdlLiveTests(PostgresFixture fixture)
 
         public override string ToString() =>
             $"relations [{string.Join(", ", Relations)}], routines [{string.Join(", ", Routines)}], types [{string.Join(", ", Types)}]";
-    }
-
-    /// <summary>Somebody is signed in.</summary>
-    private sealed class SignedInProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }

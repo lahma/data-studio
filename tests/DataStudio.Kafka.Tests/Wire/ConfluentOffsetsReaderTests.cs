@@ -5,7 +5,6 @@ using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Confluent.Wire;
 using DataStudio.Kafka.Tests.Contract;
-using DataStudio.Kafka.Tests.Support;
 
 using DataStudio.Marten.Tests.Support;
 

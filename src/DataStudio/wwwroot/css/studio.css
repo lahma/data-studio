@@ -650,18 +650,6 @@ body {
     font-size: var(--ms-font-size-lg);
 }
 
-.ms-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ms-space-md);
-    flex-wrap: wrap;
-}
-
-.ms-row > h2 {
-    margin: 0;
-}
-
 .ms-section {
     background-color: var(--ms-color-surface);
     border: 1px solid var(--ms-color-border);
@@ -1050,7 +1038,6 @@ body {
    12. DIALOG / MODAL
    ========================================================================== */
 
-.ms-dialog-backdrop,
 .ms-confirm-overlay {
     position: fixed;
     inset: 0;
@@ -1062,7 +1049,6 @@ body {
     animation: ms-fade-in var(--ms-transition-base);
 }
 
-.ms-dialog,
 .ms-confirm-dialog {
     background-color: var(--ms-color-surface);
     border-radius: var(--ms-radius-lg);
@@ -1072,56 +1058,6 @@ body {
     max-height: 90vh;
     overflow-y: auto;
     animation: ms-slide-up var(--ms-transition-base);
-}
-
-.ms-dialog-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--ms-space-md) var(--ms-space-lg);
-    border-bottom: 1px solid var(--ms-color-border);
-}
-
-.ms-dialog-title {
-    font-size: var(--ms-font-size-lg);
-    font-weight: var(--ms-font-weight-semibold);
-    color: var(--ms-color-text);
-    margin: 0;
-}
-
-.ms-dialog-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border: none;
-    background: none;
-    color: var(--ms-color-text-muted);
-    border-radius: var(--ms-radius-sm);
-    cursor: pointer;
-    font-size: var(--ms-font-size-lg);
-    transition: all var(--ms-transition-fast);
-}
-
-.ms-dialog-close:hover {
-    background-color: var(--ms-color-surface-hover);
-    color: var(--ms-color-text);
-}
-
-.ms-dialog-body {
-    padding: var(--ms-space-lg);
-    color: var(--ms-color-text-secondary);
-    font-size: var(--ms-font-size-base);
-}
-
-.ms-dialog-footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--ms-space-sm);
-    padding: var(--ms-space-md) var(--ms-space-lg);
-    border-top: 1px solid var(--ms-color-border);
 }
 
 .ms-confirm-dialog {

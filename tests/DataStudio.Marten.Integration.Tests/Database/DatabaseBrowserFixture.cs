@@ -173,7 +173,7 @@ public abstract class DatabaseBrowserFixture(PostgresFixture postgres) : IAsyncL
     {
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedInProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         string documentSchema = DocumentSchema;
         string eventSchema = EventSchema;
@@ -354,14 +354,6 @@ public abstract class DatabaseBrowserFixture(PostgresFixture postgres) : IAsyncL
         grant select on all tables in schema {d}, {q}, {l} to {role};
         revoke select on {l}.payroll from {role};
         """;
-
-    /// <summary>Somebody is signed in; who they are is not what these tests are about.</summary>
-    private sealed class SignedInProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
-    }
 }
 
 /// <summary>One built studio over the fixture's store.</summary>

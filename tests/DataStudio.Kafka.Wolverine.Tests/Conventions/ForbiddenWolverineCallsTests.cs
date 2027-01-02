@@ -82,8 +82,6 @@ public class ForbiddenWolverineCallsTests
     private static bool IsShapeCheck(MethodBase caller) =>
         caller.DeclaringType == typeof(WolverineClusterSource) && caller.Name == nameof(WolverineClusterSource.HasWolverine7Shape);
 
-    private static readonly Dictionary<short, OpCode> OpCodesByValue = BuildOpCodes();
-
     [Fact]
     public void Kafka_Wolverine_calls_nothing_that_connects_creates_completes_or_writes()
     {
@@ -302,85 +300,35 @@ public class ForbiddenWolverineCallsTests
 
     private static IEnumerable<(MethodBase Caller, MemberInfo Member, string[] Strings)> CallsWithStrings(IEnumerable<Type> types, List<string> unresolved)
     {
-        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
-        foreach (Type type in types)
+        foreach (MethodBase method in IlCode.MethodsOf(types))
         {
-            foreach (MethodBase method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
+            string? lastString = null;
+            int lastStringAt = int.MinValue;
+            int index = 0;
+
+            foreach ((OpCode code, int operand) in IlCode.Instructions(method))
             {
-                MethodBody? body = method.GetMethodBody();
+                index++;
 
-                if (body is null)
+                if (code == OpCodes.Ldstr)
                 {
-                    continue;
+                    lastString = method.Module.ResolveString(operand);
+                    lastStringAt = index;
                 }
-
-                byte[] il = body.GetILAsByteArray()!;
-                Type[]? typeArguments = method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null;
-                Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
-                List<(int Token, OpCode Code, string? Literal)> tokens = [];
-                string? lastString = null;
-                int lastStringAt = int.MinValue;
-                int index = 0;
-                int position = 0;
-
-                while (position < il.Length)
+                else if (IlCode.NamesAMember(code))
                 {
-                    short value = il[position] == 0xFE && position + 1 < il.Length ? unchecked((short) (0xFE00 | il[++position])) : il[position];
-                    position++;
-
-                    OpCode code = OpCodesByValue[value];
-                    index++;
-
-                    if (code.OperandType is OperandType.InlineMethod or OperandType.InlineTok or OperandType.InlineField or OperandType.InlineType)
+                    if (IlCode.MemberAt(method, operand) is { } member)
                     {
-                        tokens.Add((BitConverter.ToInt32(il, position), code, index - lastStringAt <= 3 ? lastString : null));
+                        yield return (method, member, lastString is not null && index - lastStringAt <= 3 ? [lastString] : []);
                     }
-                    else if (code.OperandType == OperandType.InlineString)
+                    else
                     {
-                        lastString = method.Module.ResolveString(BitConverter.ToInt32(il, position));
-                        lastStringAt = index;
-                    }
-
-                    position += code.OperandType switch
-                    {
-                        OperandType.InlineNone => 0,
-                        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                        OperandType.InlineVar => 2,
-                        OperandType.InlineI8 or OperandType.InlineR => 8,
-                        OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                        _ => 4,
-                    };
-                }
-
-                foreach ((int token, OpCode code, string? literal) in tokens)
-                {
-                    MemberInfo? member;
-
-                    try
-                    {
-                        member = method.Module.ResolveMember(token, typeArguments, methodArguments);
-                    }
-                    catch (Exception e) when (e is ArgumentException or NotSupportedException or BadImageFormatException or MissingMemberException)
-                    {
-                        unresolved.Add($"{Describe(method)}: {code.Name} {token:X8} ({e.GetType().Name})");
-                        continue;
-                    }
-
-                    if (member is not null)
-                    {
-                        yield return (method, member, literal is null ? [] : [literal]);
+                        unresolved.Add($"{Describe(method)}: {code.Name} {operand:X8}");
                     }
                 }
             }
         }
     }
-
-    private static Dictionary<short, OpCode> BuildOpCodes() =>
-        typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Select(static field => (OpCode) field.GetValue(null)!)
-            .GroupBy(static code => code.Value)
-            .ToDictionary(static group => group.Key, static group => group.First());
 
     /// <summary>The shape's three names looked up in a method that is not the shape check.</summary>
     private static class ShapeNamesElsewhere

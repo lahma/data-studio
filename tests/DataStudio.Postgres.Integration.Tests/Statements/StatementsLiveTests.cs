@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
-using DataStudio.Postgres.Integration.Tests.Health;
 using DataStudio.Postgres.Integration.Tests.Versions;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;

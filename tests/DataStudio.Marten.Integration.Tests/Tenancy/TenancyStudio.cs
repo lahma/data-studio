@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Internal.Sql;
@@ -49,7 +48,7 @@ internal sealed class TenancyStudio : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedInVisitor>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("tenancy"));
         services.AddMarten(configure);
         extra?.Invoke(services);
 
@@ -115,14 +114,6 @@ internal sealed class TenancyStudio : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => provider.DisposeAsync();
-
-    /// <summary>Somebody is signed in; who they are is not what these tests are about.</summary>
-    private sealed class SignedInVisitor : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "tenancy")], "test"))));
-    }
 }
 
 /// <summary>What one first navigation was shown.</summary>

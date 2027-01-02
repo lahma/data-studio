@@ -14,6 +14,7 @@
     <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == '' or $([MSBuild]::VersionLessThan('$(DataStudioMartenVersion)', '$(DataStudioWolverineMartenMinimum)'))">$(DataStudioWolverineMartenMinimum)</DataStudioMartenVersion>
     <!-- The linked Wolverine fast-suite support documents itself with crefs to types of that project. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
+    <SharedTestFiles>BunitConventionTests;CapturingLoggerProvider;EveryoneIsAdmitted;RepositoryRoot;TestAuthenticationStateProvider;TestFileProvider;DockerAvailability</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -55,13 +56,6 @@
     <Compile Include="../DataStudio.Wolverine.Tests/Support/RecordingAuthorizationService.cs" Link="Support/Linked/RecordingAuthorizationService.cs" />
     <Compile Include="../DataStudio.Wolverine.Tests/Support/FixedTimeProvider.cs" Link="Support/Linked/FixedTimeProvider.cs" />
     <Compile Include="../DataStudio.Wolverine.Tests/Support/HostPolicies.cs" Link="Support/Linked/HostPolicies.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/EveryoneIsAdmitted.cs" Link="Support/Linked/EveryoneIsAdmitted.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Support/CapturingLoggerProvider.cs" Link="Support/Linked/CapturingLoggerProvider.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitConventionTests.cs" Link="Support/Linked/BunitConventionTests.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
-    <!-- The studio's static assets are served from a file provider a test hands the host, as the fast suites' endpoint tests do. -->
-    <Compile Include="../DataStudio.Marten.Tests/Support/TestFileProvider.cs" Link="Support/Linked/TestFileProvider.cs" />
   </ItemGroup>
 
   <!-- The browser harness every suite shares (tests/Shared/Browser/): compiled in, as src/Shared/ is into the packages. -->

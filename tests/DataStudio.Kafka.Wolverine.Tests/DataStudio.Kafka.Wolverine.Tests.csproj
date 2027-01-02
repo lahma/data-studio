@@ -10,6 +10,7 @@
     <NoWarn>$(NoWarn);CS1574</NoWarn>
     <!-- Selects the adapter's Microsoft.Extensions.* rows in Directory.Packages.props (10.0.15, what the Dekaf of WolverineFx.Kafka 7.0.0 asks for), as the adapter does. -->
     <DataStudioKafkaWolverinePinsExtensions>true</DataStudioKafkaWolverinePinsExtensions>
+    <SharedTestFiles>Baseline;ModuleVersionGuardContract;RepositoryRoot;SuiteCultureTests;WordsSnapshot;IlCode;PublicSurface</SharedTestFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -34,13 +35,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/Baseline.cs" Link="Support/Linked/Baseline.cs" />
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/ModuleVersionGuardContract.cs" Link="Support/Linked/ModuleVersionGuardContract.cs" />
-    <!-- Sets the suite's culture, fi-FI, for the whole process (docs/maintainers/testing.md, "The fast suites run in fi-FI"). -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
     <!-- Writes the words of a static class as one text a baseline pins (D49), as DataStudio.Kafka.Tests does for the others. -->
-    <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
   </ItemGroup>
 
 </Project>

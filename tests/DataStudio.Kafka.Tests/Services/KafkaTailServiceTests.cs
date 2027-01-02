@@ -126,7 +126,7 @@ public class KafkaTailServiceTests
         plan.Should().BeOfType<KafkaTailPlanResult.Refused>().Which.Text.Should().Be(KafkaText.RequestRefused).And.NotContain("secret");
         rig.BrokerCalls.Should().Be(callsBefore, "a refused request is not narrowed to the allowed topics and read");
         rig.Ring.Should().ContainSingle().Which.Message.Should().Be(KafkaText.RefusedEntry, "the entry says nothing about why");
-        rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9603);
+        rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9603).Which.Message.Should().EndWith("topic secret.v1 by policy kafka-topics");
     }
 
     [Fact]
@@ -149,6 +149,8 @@ public class KafkaTailServiceTests
         KafkaTailPlanResult refused = await rig.Tail().PlanAsync(rig.TailInput(["orders"]), null, Ct);
 
         refused.Should().BeOfType<KafkaTailPlanResult.Refused>().Which.Text.Should().Be(KafkaText.RequestRefused);
+        rig.Ring.Should().ContainSingle().Which.Capability.Should().Be("LiveTail");
+        rig.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9603).Which.Message.Should().EndWith("topic orders by policy kafka-tail");
     }
 
     [Fact]

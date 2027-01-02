@@ -1,0 +1,12 @@
+<Project>
+
+  <!--
+    The test support the suites share lives once, in Shared/Support/, and a suite names what it takes: <SharedTestFiles>RepositoryRoot;Baseline</SharedTestFiles>. Each name is a file compiled
+    into that suite, as src/Shared/ is into the packages; a name with no file is a compile error. A file there may name only what every suite that lists it references.
+  -->
+  <ItemGroup>
+    <_SharedTestFile Include="$(SharedTestFiles)" />
+    <Compile Include="@(_SharedTestFile->'$(MSBuildThisFileDirectory)Shared/Support/%(Identity).cs')" Link="Support/Shared/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Text.Json;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
@@ -340,7 +339,7 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
 
         services.AddLogging(static builder => builder.SetMinimumLevel(LogLevel.Warning));
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, SignedInProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
 
         services.AddMarten(options =>
         {
@@ -437,14 +436,6 @@ public class SchemaScriptGateLiveTests(PostgresFixture fixture)
         }
 
         public async ValueTask DisposeAsync() => await provider.DisposeAsync();
-    }
-
-    /// <summary>Somebody is signed in; who they are is not what these tests are about.</summary>
-    private sealed class SignedInProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(
-                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "integration")], "test"))));
     }
 }
 

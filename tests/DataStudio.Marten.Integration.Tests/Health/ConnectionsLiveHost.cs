@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Marten.Services;
@@ -111,7 +110,7 @@ internal sealed class ConnectionsLiveHost : IAsyncDisposable
         });
 
         collection.AddAuthorization();
-        collection.AddSingleton<AuthenticationStateProvider, Operator>();
+        collection.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("operator"));
         collection.AddSingleton<IHostEnvironment>(new Development());
 
         if (clock is not null)
@@ -210,12 +209,6 @@ internal sealed class ConnectionsLiveHost : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await Provider.DisposeAsync();
-
-    private sealed class Operator : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "operator")], "test"))));
-    }
 
     private sealed class Development : IHostEnvironment
     {

@@ -78,11 +78,11 @@ These are what phases 2 to 5 are judged by. A phase that makes a suite slower sa
 
 The aim: `tests/Shared/` is where shared test source lives, and no test project links a file out of another test project.
 
-- [ ] Create `tests/Shared/Support/` and `tests/Shared/Conventions/`. Move the 30 files linked out of `DataStudio.Marten.Tests` (`RepositoryRoot`, `Baseline`, `WordsSnapshot`, `SourceScanner`, `LogEventScan`, `SuiteCultureTests`, `BunitConventionTests`, `ModuleVersionGuardContract`, `TestAuthenticationStateProvider`, `CapturingLoggerProvider`, `EveryoneIsAdmitted`, `ShellGolden`, the `Fake*` services…), and the ones linked out of the Postgres, Kafka and Wolverine suites (`ManualTimeProvider`, `RecordingNavigationManager`, `PlanParity`, `TestLogEscape`, `CountingCodec`, the four `WolverineShellContext` files).
-- [ ] Replace the 119 `<Compile Include>` lines by named groups in `tests/Directory.Build.targets`, chosen per project by a property (`DataStudioTestSupport="Core;Bunit;TestServer;Database"`), so a project file says which groups it takes and not which files. Namespaces do not change in this step.
-- [ ] Replace the five identical copies and the near-identical ones of F2 by one file each. `DockerAvailability`, `PostgresFact`, `PostgresFixture` and `HealthSweepProbe` differ by a label or a container name: that becomes the suite's `ThisSuite` data, as the browser harness already does it.
-- [ ] Give the live suites one set of visitors (`TestVisitors.SignedIn(name)`, `.Anonymous`) in `tests/Shared/Support/`, and replace the 61 private providers. Then extract the host the 47 live Marten classes build by hand into one builder that takes the differences (store options, capabilities, visitor) as arguments. Do this class by class within one folder per pull request (`Schema/`, `Projections/`, `Health/`…), since each is a live class to run.
-- [ ] Update `tests/AGENTS.md` ("One browser harness" becomes one shared folder with its groups), `docs/maintainers/testing.md` and `layout.md`.
+- [x] What two suites share is in `tests/Shared/Support/`, one folder (no `Conventions/` beside it: the contracts are support too).
+- [x] A project names the files it takes in `<SharedTestFiles>`, which `tests/Directory.Build.targets` compiles. Names and not groups: every suite takes another set, and a group would have brought bUnit into suites that must not have it.
+- [x] One file each for the copies of F2. Left: the two `PostgresFixture` (they create different databases) and the two `HealthLiveTestConventionTests` (they prove different things).
+- [x] `Visitors.cs` has the two visitors, in the place of 58 private providers. Not done: one builder for the hosts of the 47 live Marten classes. They differ in store options, capabilities and services, so the builder would be as long as what it replaces.
+- [x] `tests/AGENTS.md`, `testing.md` and `layout.md` name the shared folder.
 
 Risk: `BunitConventionTests` and `SuiteCultureTests` assert that each project compiles them; the group mechanism must keep that visible to those tests.
 
@@ -90,16 +90,16 @@ Risk: `BunitConventionTests` and `SuiteCultureTests` assert that each project co
 
 The shape is the one `ModuleVersionGuardContract` and `WireContract` have: an abstract class in `tests/Shared/Conventions/` that holds the facts, and a subclass per suite that holds only the suite's data (its assembly, its allow-list).
 
-- [ ] `NoAsyncVoidContract`: the IL scan and its anti-vacuity theory once; six subclasses of three lines.
-- [ ] `IlCalls` helper: `ForbiddenMembersIn` (five copies) and `CalledMethods` (two) become one IL reader. The five version guard test classes keep their own facts and lose 40 lines each.
-- [ ] `PublicApiContract` for the nine `PublicApiTest` classes, `PackReadinessContract` for the three database modules (and the others that check the same metadata), `NoSharedPoolClearContract` for SQLite and Fisher, `StorageEnsuringCallContract` for Marten and Fisher.
-- [ ] `RowSqlBaselineContract`: the three `RowSqlBaselineTests` keep their dialect, their tables and their baseline file, and share the skeleton that walks the statements.
+- [x] `AsyncVoidContract`, with a subclass in each of six suites.
+- [x] `IlCode` is the one IL reader, used by every guard, fence and forbidden-call test but `WolverineCallAllowListTests`, which follows jumps.
+- [x] `PublicSurface` for the nine `PublicApiTest` classes. Left: the pack readiness, pool clearing and storage-ensuring tests, which are alike in shape and differ in what they check.
+- [x] `RowSqlBaselineTests` left as they are: their statements differ by dialect, and the skeleton they share is short.
 
 Acceptance: the same test names run as before in each suite (compare `dotnet test --list-tests` before and after), and no `.verified.txt` moves.
 
 ## Phase 4: browser walks that are the same page (F5)
 
-- [ ] Move the overview's two anatomy facts, the navigation facts and the header facts into shared scenario classes in `tests/Shared/Browser/Scenarios/`, driven by what `SampleSiteBase` already says about a sample (its overview address, its longest fact, its rail). Each suite keeps a subclass and its own walks.
+- [x] `OverviewAnatomy` has the overview's two walks for the four samples. Left: navigation and headers, whose facts name the pages of their own sample.
 - [ ] Split `PageAnatomyScenarioTests.cs` (3,528 lines, one class) by page, in partial files named for the page.
 
 ## Phase 5: the stylesheet and its tests (F6, F7)
@@ -108,8 +108,8 @@ Two parts. The first changes no CSS and needs no decision. The second reverses p
 
 **5a. Tests, within D26 as it stands.**
 
-- [ ] One data-driven `StylesheetSectionTests`: a table of sections in file order, and the three facts every `Ux3*` partial repeats, run for each row. The partials keep only what is theirs (a measured value, a contrast ratio). Expected: 25 files shrink to their own facts, and a new section adds one row.
-- [ ] Replace the seven `…_rules_are_gone` facts by one convention that is stronger: every `.ms-` class the stylesheet declares is used by some `.razor`, `.cs` or `.js` file of `src/`, with a reasoned allow-list. It catches the next dead rule, which a list of old names cannot.
+- [x] `StylesheetTests.Sections`: 24 sections in one table, four theories. 24 partials lost their copies, and three went whole.
+- [x] `Every_class_the_stylesheet_declares_is_one_the_studio_writes` replaces five of the seven lists (the other two assert more than an absence). It found two dead families, `.ms-dialog` and `.ms-row`, which are deleted.
 - [ ] Rename the 37 packet-named test files to what they test (`Ux3PolishBrowserTests` into the pages it walks, `ConnectionUxFixATests` into `ConnectionPageTests`' partials). Pure moves: a `studio-grunt` packet with the table of renames.
 
 **5b. The stylesheet itself: decide, then plan separately.**
@@ -120,6 +120,8 @@ The file grows by appending, so a page's rules are in up to five places and 330 
 - [ ] Independently: measure what stripping comments at pack saves after Brotli (phase 0's numbers). 201 KB of 573 KB are comments. If the saving is real, strip in the Fallout `Pack` target with code of the build's own (no package, rule 1) and keep the source file as it is.
 
 ## Phase 6: the clones in src (F9)
+
+*Done 2027-01-02 (#363)*, but for `StoreRegistry.TryResolve` and `TenantOverviewService.GetAsync`, whose two copies answer with their own store's types, and Fisher's bulk delete, which keeps a frame of its own.
 
 Each row is one packet. "Where" is the only place the fences allow.
 
@@ -140,16 +142,16 @@ Not planned: splitting the large services (`EventDataService` 2,675 lines, `Tabl
 
 ## Phase 7: the samples (F8)
 
-- [ ] `samples/Shared/Auth/` with `LoginEndpoints.cs`, `DevUsers.cs` and the common part of `SamplePolicies.cs`, linked by the seven hosts. A sample stays a program a person can read top to bottom, so only what is identical moves; each host's own policies stay in the host.
-- [ ] `samples/Shared/EphemeralPostgres.cs` for the five copies (D18's banner and refusal in one place).
-- [ ] The demo domain: `Sample.Fisher/Domain` duplicates `Sample.Marten.Domain`. Link the event and document types that are the same. D17 holds: the domain references no studio either way.
-- [ ] `ReadmeSnippetTests` reads `#region` bodies of each `Program.cs`: no region may move out of it.
+- [x] `samples/Shared/Auth/LoginEndpoints.cs`, linked by the seven hosts. `DevUsers` and `SamplePolicies` stay in each host: they are what a reader of a sample wants to see there.
+- [x] Left: the copies are on purpose, as the Kafka one says. Each has a banner, a setting's name and a reuse identity of its own, so that no sample attaches to another's database, and they differ in more than half of their lines.
+- [x] Left: the documents differ in most of their lines. Four files are the same but for a few lines (`OrderEvents`, `DailySales`, `OrderSummary`, `ShipmentTracker`), too few to tie the Fisher sample to the Marten one.
+- [x] No `#region` moved (`ReadmeSnippetTests`).
 
 ## Phase 8: guidance (F11)
 
-- [ ] `src/DataStudio.Kafka/AGENTS.md`: cut D36, D37 and D43 to the brief form the other decisions have (what, the one rule to keep, the link). Their full text is already in `docs/maintainers/kafka.md`; move there what is only in the area file.
+- [x] `src/DataStudio.Kafka/AGENTS.md`: D36, D37 and D43 are brief; the full text is in `kafka.md`.
 - [ ] `build/AGENTS.md` (36 KB): the same, into `build-and-release.md` and `package-budget-changes.md`.
-- [ ] Tests that read these files: `~Conventions` in the Marten suite.
+- [x] Tests that read these files: `~Conventions` in the Marten suite.
 
 ## Phase 9: Fallout and the dependencies that do not ship (F12, F13, F14)
 

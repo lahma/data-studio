@@ -8,40 +8,7 @@ public partial class StylesheetTests
 {
     private const string Ux3PartsHeader = "UX3-PARTS: the four shared parts of phases 2 and 3 (D55)";
 
-    private static string Ux3PartsSection()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        int start = css.IndexOf(Ux3PartsHeader, StringComparison.Ordinal);
-        start.Should().BeGreaterThanOrEqualTo(0, "the section is there");
-
-        int next = css.IndexOf("\n/* =====", start, StringComparison.Ordinal);
-        int end = css.IndexOf("*/", start, StringComparison.Ordinal);
-        string section = next < 0 ? css[(end + 2)..] : css[(end + 2)..next];
-
-        return CommentExpression().Replace(section, string.Empty);
-    }
-
-    [Fact]
-    public void The_UX3_PARTS_section_is_appended_once_after_UX3_KIT()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-
-        css.IndexOf("/* ===== " + Ux3PartsHeader + " ===== */", StringComparison.Ordinal).Should().BeGreaterThan(
-            css.IndexOf("/* ===== " + Ux3KitHeader + " ===== */", StringComparison.Ordinal),
-            "D26: a section is appended, so a later one wins by source order");
-        css.Split("/* ===== " + Ux3PartsHeader, StringSplitOptions.None).Length.Should().Be(2, "it is appended once");
-    }
-
-    [Fact]
-    public void Every_selector_in_the_parts_section_is_prefixed_and_no_colour_is_a_literal()
-    {
-        string section = Ux3PartsSection();
-
-        List<string> selectors = [.. AllSelectors(section).Where(static x => x.Length > 0)];
-        selectors.Should().NotBeEmpty();
-        selectors.Should().OnlyContain(static x => x.StartsWith(".ms-", StringComparison.Ordinal), "every class is ms- prefixed (hard rule 3)");
-        System.Text.RegularExpressions.Regex.IsMatch(section, "#[0-9a-fA-F]{3,8}\\b").Should().BeFalse("colours come from the tokens");
-    }
+    private static string Ux3PartsSection() => SectionOf(Ux3PartsHeader);
 
     [Fact]
     public void Facts_are_separated_by_a_dot_nobody_reads_that_a_wrapped_row_clips_and_wrap_between_and_a_value_longer_than_its_line_breaks_inside_its_own_fact()
@@ -115,25 +82,6 @@ public partial class StylesheetTests
             Declaration(summary + "::-webkit-details-marker", "display", section).Should().Be("none");
             Declaration(summary + "::before", "content", section).Should().Be("\"▸\" / \"\"");
             Declaration(root + "[open] > summary::before", "content", section).Should().Be("\"▾\" / \"\"");
-        }
-    }
-
-    /// <summary>The check that would have caught the first draft, whose <c>.ms-stat-link</c> was the overview tiles' own link and gave each of them a second frame.</summary>
-    [Fact]
-    public void No_class_the_parts_section_declares_is_declared_anywhere_earlier_in_the_file()
-    {
-        string css = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio", "wwwroot", "css", "studio.css"));
-        string earlier = CommentExpression().Replace(css[..css.IndexOf("/* ===== " + Ux3PartsHeader, StringComparison.Ordinal)], string.Empty);
-
-        List<string> classes = [.. System.Text.RegularExpressions.Regex.Matches(Ux3PartsSection(), @"\.(?<name>ms-[A-Za-z0-9_-]+)", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
-            .Select(static m => m.Groups["name"].Value)
-            .Distinct()];
-        classes.Should().NotBeEmpty();
-
-        foreach (string name in classes)
-        {
-            System.Text.RegularExpressions.Regex.IsMatch(earlier, @"\." + System.Text.RegularExpressions.Regex.Escape(name) + @"(?![A-Za-z0-9_-])", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
-                .Should().BeFalse($"'.{name}' is declared before this section; the section would change it everywhere it is used");
         }
     }
 }

@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace DataStudio.Postgres.Integration.Tests;
+namespace DataStudio;
 
 /// <summary>
 /// A fact that needs the Postgres container: it skips with a reason when Docker is not running, and never skips on CI

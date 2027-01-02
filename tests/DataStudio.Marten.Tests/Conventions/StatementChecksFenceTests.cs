@@ -209,7 +209,7 @@ public class StatementChecksFenceTests
         List<string> offenders =
         [
             .. sites
-                .Where(static x => IlScan.Outermost(x.DeclaringType!) != typeof(StatementReads))
+                .Where(static x => IlCode.Outermost(x.DeclaringType!) != typeof(StatementReads))
                 .Select(static x => x.DeclaringType!.FullName + "." + x.Name),
         ];
 
@@ -245,7 +245,7 @@ public class StatementChecksFenceTests
         List<MethodBase> sites = StudioSites(explain);
 
         sites.Should().NotBeEmpty().And.OnlyContain(
-            static x => IlScan.Outermost(x.DeclaringType!) == typeof(ExpensiveStatementsCheck),
+            static x => IlCode.Outermost(x.DeclaringType!) == typeof(ExpensiveStatementsCheck),
             "the generic plan is T02's evidence, run under its ForgetAsync cleanup, and nobody else's");
     }
 
@@ -335,7 +335,7 @@ public class StatementChecksFenceTests
 
         sites.Should().NotBeEmpty("ForgetAsync calls it, so a scan that finds nothing is reading nothing");
         sites.Should().OnlyContain(
-            static x => IlScan.Outermost(x.DeclaringType!) == typeof(ExpensiveStatementsCheck),
+            static x => IlCode.Outermost(x.DeclaringType!) == typeof(ExpensiveStatementsCheck),
             "the second try at taking the plan back is the only health statement that runs outside a read-only transaction");
         sites.Should().OnlyContain(static x => IlScan.Calls(x, Deallocate), "and what it runs there is the deallocate, built in the same body");
     }
@@ -389,105 +389,20 @@ public class StatementChecksFenceTests
     /// <summary>Reads method bodies for a <c>call</c>, <c>callvirt</c>, <c>newobj</c> or <c>ldftn</c> of one method.</summary>
     private static class IlScan
     {
-        private const BindingFlags Declared =
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
-        private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
-            .GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Select(static field => (OpCode) field.GetValue(null)!)
-            .GroupBy(static code => code.Value)
-            .ToDictionary(static group => group.Key, static group => group.First());
-
-        private static readonly HashSet<OpCode> Reaches = [OpCodes.Call, OpCodes.Callvirt, OpCodes.Newobj, OpCodes.Ldftn, OpCodes.Ldvirtftn];
-
-        private static readonly HashSet<OpCode> Loads = [OpCodes.Ldfld, OpCodes.Ldflda];
-
         /// <summary>Every method or constructor of <paramref name="assembly" /> whose body reaches <paramref name="target" />.</summary>
-        public static List<MethodBase> Sites(Assembly assembly, MethodBase target)
-        {
-            List<MethodBase> sites = [];
-
-            foreach (Type type in assembly.GetTypes())
-            {
-                foreach (MethodBase method in type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
-                {
-                    if (Calls(method, target))
-                    {
-                        sites.Add(method);
-                    }
-                }
-            }
-
-            return sites;
-        }
+        public static List<MethodBase> Sites(Assembly assembly, MethodBase target) =>
+            [.. IlCode.MethodsOf(assembly.GetTypes()).Where(x => Calls(x, target))];
 
         /// <summary>Whether <paramref name="method" />'s body reaches <paramref name="target" />, any instantiation of it included.</summary>
-        public static bool Calls(MethodBase method, MethodBase target) =>
-            Instructions(method).Any(x => Reaches.Contains(x.Code) && Resolve(method, x.Operand) is { } reached && Same(reached, target));
+        public static bool Calls(MethodBase method, MethodBase target) => IlCode.Calls(method, []).Any(x => Same(x, target));
 
         /// <summary>Every method or constructor of <paramref name="assembly" /> whose body loads <paramref name="field" />.</summary>
-        public static List<MethodBase> Readers(Assembly assembly, FieldInfo field)
-        {
-            List<MethodBase> sites = [];
-
-            foreach (Type type in assembly.GetTypes())
-            {
-                foreach (MethodBase method in type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
-                {
-                    if (Instructions(method).Any(x => Loads.Contains(x.Code) && ResolveField(method, x.Operand) is { } loaded
-                            && loaded.Module == field.Module && loaded.MetadataToken == field.MetadataToken))
-                    {
-                        sites.Add(method);
-                    }
-                }
-            }
-
-            return sites;
-        }
-
-        /// <summary>Each instruction of <paramref name="method" />'s body, with its four-byte operand where it has one.</summary>
-        private static IEnumerable<(OpCode Code, int Operand)> Instructions(MethodBase method)
-        {
-            if (method.GetMethodBody()?.GetILAsByteArray() is not { } il)
-            {
-                yield break;
-            }
-
-            int position = 0;
-
-            while (position < il.Length)
-            {
-                short value = il[position] == 0xFE && position + 1 < il.Length
-                    ? unchecked((short) (0xFE00 | il[++position]))
-                    : il[position];
-                position++;
-
-                OpCode code = ByValue[value];
-                int size = code.OperandType switch
-                {
-                    OperandType.InlineNone => 0,
-                    OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                    OperandType.InlineVar => 2,
-                    OperandType.InlineI8 or OperandType.InlineR => 8,
-                    OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                    _ => 4,
-                };
-
-                yield return (code, size == 4 ? BitConverter.ToInt32(il, position) : 0);
-                position += size;
-            }
-        }
-
-        /// <summary>The type a nested (or compiler-generated) type is declared in, all the way out.</summary>
-        public static Type Outermost(Type type)
-        {
-            while (type.DeclaringType is { } outer)
-            {
-                type = outer;
-            }
-
-            return type;
-        }
+        public static List<MethodBase> Readers(Assembly assembly, FieldInfo field) =>
+        [
+            .. IlCode.MethodsOf(assembly.GetTypes())
+                .Where(method => IlCode.Instructions(method).Any(x => (x.Code == OpCodes.Ldfld || x.Code == OpCodes.Ldflda)
+                    && IlCode.MemberAt(method, x.Operand) is FieldInfo loaded && loaded.Module == field.Module && loaded.MetadataToken == field.MetadataToken)),
+        ];
 
         /// <summary>Whether <paramref name="type" /> is <paramref name="outer" /> or nested inside it.</summary>
         public static bool Encloses(Type outer, Type type)
@@ -511,38 +426,6 @@ public class StatementChecksFenceTests
             }
 
             return reached.Module == target.Module && reached.MetadataToken == target.MetadataToken;
-        }
-
-        private static MethodBase? Resolve(MethodBase method, int token)
-        {
-            try
-            {
-                return method.Module.ResolveMethod(
-                    token,
-                    method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null,
-                    method.IsGenericMethod ? method.GetGenericArguments() : null);
-            }
-            catch (ArgumentException)
-            {
-                // A token this context cannot resolve is not one of the non-generic owners' methods this fence looks for.
-                return null;
-            }
-        }
-
-        private static FieldInfo? ResolveField(MethodBase method, int token)
-        {
-            try
-            {
-                return method.Module.ResolveField(
-                    token,
-                    method.DeclaringType is { IsGenericType: true } owner ? owner.GetGenericArguments() : null,
-                    method.IsGenericMethod ? method.GetGenericArguments() : null);
-            }
-            catch (ArgumentException)
-            {
-                // Not a field of a non-generic type, which is the only kind this fence looks for.
-                return null;
-            }
         }
     }
 }

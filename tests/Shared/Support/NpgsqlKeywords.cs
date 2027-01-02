@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace DataStudio.Postgres.Tests;
+namespace DataStudio;
 
 /// <summary>Which connection string keywords the Npgsql this run loaded knows: the suites run at Npgsql 9, 10 and 11.</summary>
 internal static class NpgsqlKeywords

@@ -1,5 +1,3 @@
-using System.Security.Claims;
-
 using DataStudio.Services;
 using DataStudio.Kafka.Services;
 
@@ -103,7 +101,7 @@ internal sealed class LiveSearchHost : IAsyncDisposable
         });
 
         // After the studio's own: the circuit's visitor, signed in.
-        services.AddScoped<AuthenticationStateProvider, SignedIn>();
+        services.AddScoped<AuthenticationStateProvider>(static _ => new NamedVisitor("live-visitor"));
 
         return new LiveSearchHost(services.BuildServiceProvider(), logs, refused, profile);
     }
@@ -112,11 +110,5 @@ internal sealed class LiveSearchHost : IAsyncDisposable
     {
         scope.Dispose();
         await provider.DisposeAsync();
-    }
-
-    private sealed class SignedIn : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "live-visitor")], "test"))));
     }
 }

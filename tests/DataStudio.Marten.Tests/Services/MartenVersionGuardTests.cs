@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Reflection.Emit;
 
 using DataStudio.Marten.Internal;
 
@@ -15,12 +14,6 @@ namespace DataStudio.Marten.Tests.Services;
 public class MartenVersionGuardTests
 {
     private const string Own = "3.0.0";
-
-    private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Select(static field => (OpCode) field.GetValue(null)!)
-        .GroupBy(static code => code.Value)
-        .ToDictionary(static group => group.Key, static group => group.First());
 
     private static readonly MethodInfo PostgresEnsure = typeof(PostgresVersionGuard).GetMethod(nameof(PostgresVersionGuard.Ensure), Type.EmptyTypes)!;
 
@@ -125,38 +118,6 @@ public class MartenVersionGuardTests
 
     private static void RegistrationThatForgotBothGuards() => GC.KeepAlive(null);
 
-    /// <summary>The methods a method body calls (<c>call</c>, <c>callvirt</c>, <c>newobj</c>), in the order its IL does.</summary>
-    private static List<MethodBase> CallsOf(MethodBase method)
-    {
-        byte[] il = method.GetMethodBody()!.GetILAsByteArray()!;
-        List<MethodBase> calls = [];
-        int position = 0;
-
-        while (position < il.Length)
-        {
-            short value = il[position] == 0xFE && position + 1 < il.Length
-                ? unchecked((short) (0xFE00 | il[++position]))
-                : il[position];
-            position++;
-
-            OpCode code = ByValue[value];
-
-            if (code == OpCodes.Call || code == OpCodes.Callvirt || code == OpCodes.Newobj)
-            {
-                calls.Add((MethodBase) method.Module.ResolveMember(BitConverter.ToInt32(il, position))!);
-            }
-
-            position += code.OperandType switch
-            {
-                OperandType.InlineNone => 0,
-                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                OperandType.InlineVar => 2,
-                OperandType.InlineI8 or OperandType.InlineR => 8,
-                OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-                _ => 4,
-            };
-        }
-
-        return calls;
-    }
+    /// <summary>The methods a method body calls, in the order its IL does.</summary>
+    private static List<MethodBase> CallsOf(MethodBase method) => [.. IlCode.Calls(method, [])];
 }

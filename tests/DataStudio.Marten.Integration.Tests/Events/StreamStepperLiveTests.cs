@@ -340,7 +340,7 @@ public sealed class StepperStoreFixture(PostgresFixture postgres) : IAsyncLifeti
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new NamedVisitor("integration"));
         services.AddSingleton<IDocumentStore>(store!);
         services.AddDataStudio().AddMarten(options =>
         {

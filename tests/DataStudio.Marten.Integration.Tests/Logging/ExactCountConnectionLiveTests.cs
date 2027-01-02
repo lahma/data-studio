@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using Marten;
@@ -61,7 +60,7 @@ public class ExactCountConnectionLiveTests(PostgresFixture postgres)
         });
 
         services.AddAuthorization();
-        services.AddSingleton<AuthenticationStateProvider, AnonymousVisitor>();
+        services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         services.AddDataStudio().AddMarten(static options => options.DiscoverTenantIds = false);
 
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -93,12 +92,5 @@ public class ExactCountConnectionLiveTests(PostgresFixture postgres)
     public sealed class ExactCountThing
     {
         public Guid Id { get; set; }
-    }
-
-    /// <summary>Who a generic host's circuit belongs to: nobody.</summary>
-    private sealed class AnonymousVisitor : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

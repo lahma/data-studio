@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using DataStudio.Marten.Integration.Tests.Projections;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Health.Checks;
@@ -72,7 +71,7 @@ public class DaemonLockIdsMultiDatabaseLiveTests(PostgresFixture postgres)
             .AddAsyncDaemon(DaemonMode.HotCold);
 
         builder.Services.AddAuthorization();
-        builder.Services.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        builder.Services.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         builder.Services.AddDataStudio().AddMarten(static options => options.Capabilities = MartenCapabilities.All());
 
         using IHost host = builder.Build();
@@ -156,11 +155,5 @@ public class DaemonLockIdsMultiDatabaseLiveTests(PostgresFixture postgres)
             await using NpgsqlCommand create = new("create schema " + SqlIdentifier.Quote(name), connection);
             await create.ExecuteNonQueryAsync(Token);
         }
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }

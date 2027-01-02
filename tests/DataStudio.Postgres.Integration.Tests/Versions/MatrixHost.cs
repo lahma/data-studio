@@ -1,5 +1,3 @@
-using System.Security.Claims;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -94,7 +92,7 @@ internal sealed class MatrixHost : IAsyncDisposable
         services?.Invoke(collection);
         collection.AddLogging();
         collection.AddAuthorization();
-        collection.AddSingleton<AuthenticationStateProvider, Anonymous>();
+        collection.AddSingleton<AuthenticationStateProvider>(static _ => new AnonymousVisitor());
         collection.AddSingleton(NpgsqlDataSource.Create(own.ConnectionString));
         collection.AddDataStudio().AddPostgres(studio =>
         {
@@ -201,11 +199,5 @@ internal sealed class MatrixHost : IAsyncDisposable
         }
 
         await services.DisposeAsync();
-    }
-
-    private sealed class Anonymous : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() =>
-            Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity())));
     }
 }
