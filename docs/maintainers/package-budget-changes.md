@@ -1315,3 +1315,8 @@ Firebird 3.0.14, 4.0.7 and 5.0.4. One row, `DataStudioFirebirdPinsFirebird`, whi
 `DataStudioFirebirdLatest` as SQLite's; the module is packed at the floor only, with the release that adds it. `Testcontainers.FirebirdSql` (MIT, on the `Testcontainers` 4.15.0
 the other two bring) is for the live suite and the Firebird sample's throwaway server (D18), with the image passed explicitly;
 the live suite also takes `Microsoft.Playwright` 1.62.0, already in the budget, to walk that sample (D19).
+
+**2027-01-02 — Fallout 10.5.1 → 10.5.2 (stable channel), and the `YamlDotNet` pin goes.** What: `Fallout.Common`, `Fallout.Components` and the `fallout.globaltool`
+CLI move to 10.5.2, and `build/_build.csproj` pins nothing besides Fallout again. Why: 10.5.2's one change is `YamlDotNet` 18.1.2 (GHSA-r5w3-c3gf-w53h), which was the exit
+of the 2026-12-23 pin. Evidence: the build project restores with no warning, `TestPlan` runs, and the four workflows and `.fallout/build.schema.json` regenerate with
+the committed content. Nothing shipped references any of these packages.
